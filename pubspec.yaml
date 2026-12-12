@@ -36,12 +36,16 @@ dependencies:
   cupertino_icons: ^1.0.8
   provider: ^6.1.5+1
   shared_preferences: ^2.3.0
+  image_picker: ^1.1.2
   flutter_animate: ^4.5.2
   animations: ^2.0.11
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # Build-time tools (not shipped in the app):
+  flutter_launcher_icons: ^0.14.1
+  flutter_native_splash: ^2.4.1
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
@@ -112,3 +116,38 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# ── App icon ────────────────────────────────────────────────────────────────
+# Regenerate after changing assets/icon/*: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  image_path: "assets/icon/icon.png"
+  adaptive_icon_background: "#C2410C"
+  adaptive_icon_foreground: "assets/icon/icon_foreground.png"
+  web:
+    generate: true
+    image_path: "assets/icon/icon.png"
+    background_color: "#FCFAF7"
+    theme_color: "#C2410C"
+  windows:
+    generate: true
+    image_path: "assets/icon/icon.png"
+    icon_size: 48
+
+# ── Phone splash screen (day + night) ───────────────────────────────────────
+# Regenerate after changes: dart run flutter_native_splash:create
+# web is off because web/index.html has its own animated pan loader.
+flutter_native_splash:
+  color: "#FCFAF7"
+  color_dark: "#121010"
+  image: assets/icon/splash.png
+  android_12:
+    image: assets/icon/splash_android12.png
+    icon_background_color: "#C2410C"
+    color: "#FCFAF7"
+    color_dark: "#121010"
+  android: true
+  ios: true
+  web: false

@@ -5,6 +5,7 @@ import 'package:anycook/screens/recipe_detail_screen.dart';
 import 'package:anycook/state/app_state.dart';
 import 'package:anycook/theme/app_theme.dart';
 import 'package:anycook/widgets/ui.dart';
+import 'package:anycook/widgets/photos.dart';
 
 /// Recipe card: coloured image area with a pantry-match badge, name + rating
 /// and a meta line. Glows softly, glows more on hover, and shows an orange
@@ -17,7 +18,9 @@ class RecipeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pantry = context.watch<AppState>().pantryIngredients;
+    final s = context.watch<AppState>();
+    final pantry = s.pantryIngredients;
+    final rating = s.ratingFor(recipe);
     final appliance = recipe.requiredAppliances.isEmpty ? 'Any kitchen' : recipe.requiredAppliances.join(', ');
 
     return GlowCard(
@@ -31,7 +34,8 @@ class RecipeCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          FoodArt(
+          RecipePhoto(
+            url: recipe.photoUrls.isEmpty ? null : recipe.photoUrls.first,
             seed: recipe.name,
             height: imageHeight,
             iconSize: imageHeight * 0.3,
@@ -52,11 +56,11 @@ class RecipeCard extends StatelessWidget {
                         style: AppTheme.display(size: 19, weight: FontWeight.w500),
                       ),
                     ),
-                    if (recipe.rating > 0) ...[
+                    if (rating > 0) ...[
                       const Icon(Icons.star_rounded, size: 16, color: AppColors.star),
                       const SizedBox(width: 2),
                       Text(
-                        recipe.rating.toStringAsFixed(1),
+                        rating.toStringAsFixed(1),
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                       ),
                     ],

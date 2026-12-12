@@ -6,6 +6,7 @@ import 'package:anycook/theme/app_theme.dart';
 import 'package:anycook/widgets/recipe_card.dart';
 import 'package:anycook/widgets/search_overlay.dart';
 import 'package:anycook/widgets/ui.dart';
+import 'package:anycook/widgets/photos.dart';
 import 'package:anycook/screens/recipe_detail_screen.dart';
 import 'package:anycook/screens/search_results_screen.dart';
 
@@ -34,7 +35,8 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
       case _HomeFilter.under5:
         return list.where((r) => r.timeMinutes <= 5).toList();
       case _HomeFilter.topRated:
-        list.sort((a, b) => b.rating.compareTo(a.rating));
+        final s = context.read<AppState>();
+        list.sort((a, b) => s.ratingFor(b).compareTo(s.ratingFor(a)));
         return list;
       case _HomeFilter.recent:
         return list.reversed.toList();
@@ -452,7 +454,7 @@ class _HeroCards extends StatelessWidget {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      FoodArt(seed: f.name, height: 150, iconSize: 60),
+                      RecipePhoto(url: f.photoUrls.isEmpty ? null : f.photoUrls.first, seed: f.name, height: 150, iconSize: 60),
                       const SizedBox(height: 12),
                       Row(
                         children: [

@@ -7,6 +7,7 @@ import 'package:anycook/screens/login_screen.dart';
 import 'package:anycook/theme/app_theme.dart';
 import 'package:anycook/widgets/recipe_card.dart';
 import 'package:anycook/widgets/ui.dart';
+import 'package:anycook/widgets/photos.dart';
 import 'package:anycook/theme/theme_reveal.dart';
 
 /// Profile + settings in one page: rank progress, rank ladder, your recipes,
@@ -42,6 +43,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
           bio: _bioController.text,
           location: _locationController.text,
         );
+  }
+
+  Future<void> _photoOptions(AppState s) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose a photo'),
+              onTap: () => Navigator.pop(ctx, 'pick'),
+            ),
+            if (s.profilePhotoUrl != null)
+              ListTile(
+                leading: Icon(Icons.delete_outline_rounded, color: AppColors.redInk),
+                title: Text('Remove photo', style: TextStyle(color: AppColors.redInk)),
+                onTap: () => Navigator.pop(ctx, 'remove'),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (choice == 'remove') s.clearProfilePhoto();
+    if (choice == 'pick') {
+      final photo = await pickPhoto(context);
+      if (photo != null) s.updateProfile(photoUrl: photo);
+    }
   }
 
   void _toLogin({bool logOut = false}) {
@@ -82,7 +116,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
             gap: 28,
             first: Row(
               children: [
-                Avatar(name: s.username, size: wide ? 96 : 72, dark: true),
+                Semantics(
+                  button: s.isLoggedIn,
+                  label: s.isLoggedIn ? 'Change profile photo' : null,
+                  child: Pressable(
+                    onTap: s.isLoggedIn ? () => _photoOptions(s) : null,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        ProfilePhoto(name: s.username, url: s.profilePhotoUrl, size: wide ? 96 : 72, dark: true),
+                        if (s.isLoggedIn)
+                          Positioned(
+                            right: -2,
+                            bottom: -2,
+                            child: Container(
+                              width: 30,
+                              height: 30,
+                              decoration: BoxDecoration(
+                                color: AppColors.accent,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: AppColors.surface, width: 2),
+                              ),
+                              child: Icon(Icons.photo_camera_outlined, size: 15, color: AppColors.onAccent),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
                 const SizedBox(width: 20),
                 Expanded(
                   child: Column(

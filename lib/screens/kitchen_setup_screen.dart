@@ -98,7 +98,7 @@ class _KitchenSetupScreenState extends State<KitchenSetupScreen> {
             gap: 12,
             children: [
               for (final a in allAppliances)
-                _ApplianceTile(
+                ApplianceTile(
                   name: a,
                   icon: applianceIcons[a] ?? Icons.kitchen_outlined,
                   selected: s.appliances.contains(a),
@@ -265,13 +265,13 @@ class _KitchenSetupScreenState extends State<KitchenSetupScreen> {
   }
 }
 
-class _ApplianceTile extends StatelessWidget {
+class ApplianceTile extends StatelessWidget {
   final String name;
   final IconData icon;
   final bool selected;
   final VoidCallback onTap;
 
-  const _ApplianceTile({required this.name, required this.icon, required this.selected, required this.onTap});
+  const ApplianceTile({super.key, required this.name, required this.icon, required this.selected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -318,3 +318,8 @@ class _ApplianceTile extends StatelessWidget {
     );
   }
 }
+
+/// Shared with the first-time setup screen.
+const kAllAppliances = _KitchenSetupScreenState.allAppliances;
+const kApplianceIcons = _KitchenSetupScreenState.applianceIcons;
+const kCommonIngredients = _KitchenSetupScreenState.commonIngredients;

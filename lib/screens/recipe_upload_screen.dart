@@ -5,9 +5,12 @@ import 'package:anycook/state/app_state.dart';
 import 'package:anycook/models/recipe.dart';
 import 'package:anycook/theme/app_theme.dart';
 import 'package:anycook/widgets/ui.dart';
+import 'package:anycook/widgets/photos.dart';
 
 class RecipeUploadScreen extends StatefulWidget {
-  const RecipeUploadScreen({super.key});
+  /// When set, the screen edits this (your own) recipe instead of creating one.
+  final Recipe? editing;
+  const RecipeUploadScreen({super.key, this.editing});
 
   @override
   State<RecipeUploadScreen> createState() => _RecipeUploadScreenState();
@@ -53,6 +56,11 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
     _titleController.addListener(_refresh);
     _timeController.addListener(_refresh);
     // Bring back a saved draft, if there is one.
+    final editing = widget.editing;
+    if (editing != null) {
+      _loadRecipe(editing);
+      return; // editing never mixes with the saved draft
+    }
     final draft = context.read<AppState>().draft;
     if (draft != null) {
       _restoreDraft(draft);
@@ -114,6 +122,43 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
     }
   }
 
+  bool get _isEditing => widget.editing != null;
+
+  void _loadRecipe(Recipe r) {
+    _titleController.text = r.name;
+    _timeController.text = r.timeMinutes.toString();
+    _photos
+      ..clear()
+      ..addAll(r.photoUrls);
+    _selectedAppliances
+      ..clear()
+      ..addAll(r.requiredAppliances);
+    for (final i in _ingredients) {
+      i.dispose();
+    }
+    _ingredients.clear();
+    final details = r.ingredientDetails.isNotEmpty
+        ? r.ingredientDetails
+        : [for (final n in r.requiredIngredients) Ingredient(name: n, amount: 1, unit: 'pcs')];
+    for (final ing in details) {
+      final row = _RecipeIngredient();
+      row.amountController.text = ing.amount % 1 == 0 ? ing.amount.toInt().toString() : ing.amount.toString();
+      row.nameController.text = ing.name;
+      row.unit = _unitOptions.contains(ing.unit) ? ing.unit : 'pcs';
+      _ingredients.add(row);
+    }
+    if (_ingredients.isEmpty) _ingredients.add(_RecipeIngredient());
+    for (final st in _steps) {
+      st.dispose();
+    }
+    _steps.clear();
+    for (final step in r.steps) {
+      final text = step.description.isEmpty ? step.title : '${step.title}. ${step.description}';
+      _steps.add(_RecipeStepData()..titleController.text = text);
+    }
+    if (_steps.isEmpty) _steps.add(_RecipeStepData());
+  }
+
   void _saveDraft() {
     context.read<AppState>().saveDraft(_draftData());
     ScaffoldMessenger.of(context).showSnackBar(
@@ -171,16 +216,16 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
     super.dispose();
   }
 
-  void _addPhoto() {
-    // Backend needed: image upload
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Image picker coming soon')),
-    );
-    setState(() {
-      if (_photos.length < 3) {
-        _photos.add('https://picsum.photos/400/300?random=${_photos.length}');
-      }
-    });
+  Future<void> _addPhoto() async {
+    if (_photos.length >= 3) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Up to 3 photos per recipe. Remove one to add another.')),
+      );
+      return;
+    }
+    final photo = await pickPhoto(context);
+    if (photo == null || !mounted) return;
+    setState(() => _photos.add(photo));
   }
 
   void _addVideo() {
@@ -215,6 +260,14 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
     }
 
     final appState = context.read<AppState>();
+    final editing = widget.editing;
+    final newName = _titleController.text.trim();
+    if (appState.nameTaken(newName, except: editing?.name)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('There is already a recipe with that name. Try another.')),
+      );
+      return;
+    }
     
     List<Ingredient> finalIngredients = validIngredients.map((ing) {
       double amount = double.tryParse(ing.amountController.text.trim()) ?? 1.0;
@@ -249,11 +302,31 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
     );
 
     // Backend needed: persist to database
+    if (editing != null) {
+      // Keep the community's ratings and the original author.
+      final updated = Recipe(
+        name: newRecipe.name,
+        requiredAppliances: newRecipe.requiredAppliances,
+        requiredIngredients: newRecipe.requiredIngredients,
+        timeMinutes: newRecipe.timeMinutes,
+        ingredientDetails: newRecipe.ingredientDetails,
+        steps: newRecipe.steps,
+        photoUrls: newRecipe.photoUrls,
+        videoUrl: editing.videoUrl,
+        rating: editing.rating,
+        ratingCount: editing.ratingCount,
+        creatorName: editing.creatorName,
+      );
+      appState.updateUserRecipe(editing.name, updated);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Changes saved')));
+      Navigator.pop(context, updated);
+      return;
+    }
     appState.addUserRecipe(newRecipe);
     appState.clearDraft();
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Recipe saved successfully!')),
+      const SnackBar(content: Text('Recipe published! +50 chef points')),
     );
     Navigator.pop(context);
   }
@@ -335,19 +408,10 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
                 for (var i = 0; i < _photos.length; i++)
                   Stack(
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.network(
-                          _photos[i],
-                          width: 96,
-                          height: 72,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => SizedBox(
-                            width: 96,
-                            height: 72,
-                            child: FoodArt(seed: 'photo$i', height: 72, radius: 12, iconSize: 22),
-                          ),
-                        ),
+                      SizedBox(
+                        width: 96,
+                        height: 72,
+                        child: RecipePhoto(url: _photos[i], seed: 'photo$i', height: 72, radius: 12, iconSize: 22),
                       ),
                       Positioned(
                         top: 2,
@@ -546,7 +610,7 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              FoodArt(seed: title.isEmpty ? 'preview' : title, height: 180),
+              RecipePhoto(url: _photos.isEmpty ? null : _photos.first, seed: title.isEmpty ? 'preview' : title, height: 180),
               Padding(
                 padding: const EdgeInsets.fromLTRB(6, 14, 6, 6),
                 child: Column(
@@ -580,7 +644,7 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
     );
 
     return AppShell(
-      current: NavTab.upload,
+      current: _isEditing ? NavTab.none : NavTab.upload,
       body: PageWidth(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -592,13 +656,16 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
               spacing: 16,
               runSpacing: 16,
               children: [
-                PageTitle('Share a recipe'),
+                PageTitle(_isEditing ? 'Edit recipe' : 'Share a recipe'),
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    OutlinedButton(onPressed: _saveDraft, child: const Text('Save draft')),
-                    FilledButton(onPressed: _saveRecipe, child: const Text('Publish')),
+                    if (_isEditing)
+                      OutlinedButton(onPressed: () => Navigator.maybePop(context), child: const Text('Cancel'))
+                    else
+                      OutlinedButton(onPressed: _saveDraft, child: const Text('Save draft')),
+                    FilledButton(onPressed: _saveRecipe, child: Text(_isEditing ? 'Save changes' : 'Publish')),
                   ],
                 ),
               ],

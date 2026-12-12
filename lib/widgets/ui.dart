@@ -10,6 +10,7 @@ import 'package:anycook/screens/recipe_upload_screen.dart';
 import 'package:anycook/screens/search_results_screen.dart';
 import 'package:anycook/screens/shopping_list_screen.dart';
 import 'package:anycook/theme/theme_reveal.dart';
+import 'package:anycook/widgets/photos.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Responsive helpers
@@ -322,7 +323,7 @@ class TopNav extends StatelessWidget {
           if (appState.isLoggedIn)
             Pressable(
               onTap: () => goToTab(context, NavTab.profile),
-              child: Avatar(name: appState.username, size: 40),
+              child: ProfilePhoto(name: appState.username, url: appState.profilePhotoUrl, size: 40),
             )
           else if (wide) ...[
             OutlinedButton(
@@ -949,6 +950,49 @@ class _GlowCardState extends State<GlowCard> with SingleTickerProviderStateMixin
           ),
         ),
       ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// StarRating: five tappable stars. Pops a little when you pick one.
+// ─────────────────────────────────────────────────────────────────────────────
+
+class StarRating extends StatelessWidget {
+  final int value; // 0 = not rated
+  final ValueChanged<int> onChanged;
+  final double size;
+
+  const StarRating({super.key, required this.value, required this.onChanged, this.size = 30});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 1; i <= 5; i++)
+          Semantics(
+            button: true,
+            selected: i <= value,
+            label: 'Rate $i ${i == 1 ? 'star' : 'stars'}',
+            child: Pressable(
+              onTap: () => onChanged(i),
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: AnimatedScale(
+                  scale: i == value ? 1.18 : 1.0,
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutBack,
+                  child: Icon(
+                    i <= value ? Icons.star_rounded : Icons.star_outline_rounded,
+                    size: size,
+                    color: i <= value ? AppColors.star : AppColors.dash,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

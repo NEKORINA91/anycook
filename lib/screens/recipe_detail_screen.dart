@@ -5,8 +5,10 @@ import 'package:anycook/models/recipe.dart';
 import 'package:anycook/state/app_state.dart';
 import 'package:anycook/theme/app_theme.dart';
 import 'package:anycook/widgets/ui.dart';
+import 'package:anycook/widgets/photos.dart';
 import 'package:anycook/screens/cooking_mode_screen.dart';
 import 'package:anycook/screens/shopping_list_screen.dart';
+import 'package:anycook/screens/recipe_upload_screen.dart';
 
 class RecipeDetailScreen extends StatefulWidget {
   final Recipe recipe;
@@ -63,6 +65,37 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     );
   }
 
+  Future<void> _edit(Recipe r) async {
+    final updated = await Navigator.push<Recipe>(
+      context,
+      MaterialPageRoute(builder: (_) => RecipeUploadScreen(editing: r)),
+    );
+    if (updated == null || !mounted) return;
+    // Show the fresh version of the page.
+    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => RecipeDetailScreen(recipe: updated)));
+  }
+
+  Future<void> _delete(AppState s, Recipe r) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete ${r.name}?'),
+        content: const Text('This removes the recipe, its comments and ratings from AnyCook. You can\'t undo it.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep it')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('Delete', style: TextStyle(color: AppColors.redInk)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    s.deleteUserRecipe(r);
+    Navigator.pop(context);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${r.name} deleted')));
+  }
+
   void _postComment(AppState s, Recipe r) {
     if (_comment.text.trim().isEmpty) return;
     s.addComment(r, _comment.text);
@@ -88,7 +121,8 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     final gallery = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        FoodArt(
+        RecipePhoto(
+          url: recipe.photoUrls.isEmpty ? null : recipe.photoUrls[_currentPhoto < recipe.photoUrls.length ? _currentPhoto : 0],
           seed: '${recipe.name}$_currentPhoto',
           height: wide ? 440 : 260,
           radius: 28,
@@ -117,7 +151,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                       child: SizedBox(
                         width: 80,
                         height: 60,
-                        child: FoodArt(seed: '${recipe.name}$i', height: 60, radius: 12, iconSize: 22),
+                        child: RecipePhoto(url: recipe.photoUrls.isEmpty ? null : recipe.photoUrls[i], seed: '${recipe.name}$i', height: 60, radius: 12, iconSize: 22),
                       ),
                     ),
                   ),
@@ -167,7 +201,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
             Expanded(
               child: _StatTile(
                 label: 'Rating',
-                value: recipe.ratingCount == 0 ? 'New' : '${recipe.rating.toStringAsFixed(1)} ★',
+                value: s.ratingCountFor(recipe) == 0 ? 'New' : '${s.ratingFor(recipe).toStringAsFixed(1)} ★',
               ),
             ),
             const SizedBox(width: 10),
@@ -204,6 +238,43 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
             ),
           ],
         ),
+        const SizedBox(height: 22),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 4,
+          children: [
+            Text(
+              s.myRating(recipe) == null ? 'Tried it? Rate it' : 'Your rating',
+              style: TextStyle(fontSize: 14, color: AppColors.muted),
+            ),
+            StarRating(
+              value: s.myRating(recipe) ?? 0,
+              size: 28,
+              onChanged: (v) => s.rate(recipe, v),
+            ),
+          ],
+        ),
+        if (s.isMine(recipe)) ...[
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => _edit(recipe),
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('Edit recipe'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
+              ),
+              TextButton.icon(
+                onPressed: () => _delete(s, recipe),
+                icon: Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.redInk),
+                label: Text('Delete', style: TextStyle(color: AppColors.redInk)),
+              ),
+            ],
+          ),
+        ],
       ],
     );
 

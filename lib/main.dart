@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:anycook/state/app_state.dart';
-import 'package:anycook/screens/discovery_screen.dart';
+import 'package:anycook/screens/onboarding_screen.dart';
 import 'package:anycook/screens/login_screen.dart';
 import 'package:anycook/theme/app_theme.dart';
 import 'package:anycook/theme/theme_reveal.dart';
@@ -38,7 +38,7 @@ class AnyCookApp extends StatelessWidget {
       // The circular reveal is the animation, so the theme itself switches instantly.
       themeAnimationDuration: Duration.zero,
       builder: (context, child) => ThemeReveal(child: child ?? const SizedBox.shrink()),
-      home: startOnDiscovery ? DiscoveryScreen() : LoginScreen(),
+      home: startOnDiscovery ? homeAfterSignIn(context.read<AppState>()) : LoginScreen(),
     );
   }
 }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:anycook/state/app_state.dart';
-import 'package:anycook/screens/discovery_screen.dart';
+import 'package:anycook/screens/onboarding_screen.dart';
 import 'package:anycook/screens/login_screen.dart';
 import 'package:anycook/theme/app_theme.dart';
 import 'package:anycook/widgets/ui.dart';
@@ -108,7 +108,7 @@ class _SignupScreenState extends State<SignupScreen> {
                   Navigator.pop(context);
                   Navigator.pushReplacement(
                     context,
-                    MaterialPageRoute(builder: (_) => DiscoveryScreen()),
+                    MaterialPageRoute(builder: (_) => homeAfterSignIn(context.read<AppState>())),
                   );
                 }
               },

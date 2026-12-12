@@ -87,6 +87,12 @@ class AppState extends ChangeNotifier {
   String? _profilePhotoUrl;
   String? get profilePhotoUrl => _profilePhotoUrl;
 
+  void clearProfilePhoto() {
+    if (_profilePhotoUrl == null) return;
+    _profilePhotoUrl = null;
+    notifyListeners();
+  }
+
   void updateProfile({String? bio, String? location, String? photoUrl}) {
     if (bio != null) _bio = bio;
     if (location != null) _location = location;
@@ -178,6 +184,7 @@ class AppState extends ChangeNotifier {
     _location = '';
     _profilePhotoUrl = null;
     _hasEntered = false;
+    _onboarded = false;
     _shoppingList.clear();
     _savedRecipes.clear();
     _draft = null;
@@ -307,6 +314,85 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+
+  // ════════════════════════════════════════════════════════════════════════
+  // First-time setup (appliances → pantry → matches)
+  // ════════════════════════════════════════════════════════════════════════
+  bool _onboarded = false;
+  bool get onboarded => _onboarded;
+  void markOnboarded() {
+    if (_onboarded) return;
+    _onboarded = true;
+    notifyListeners();
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // Editing and deleting your own recipes
+  // ════════════════════════════════════════════════════════════════════════
+  bool isMine(Recipe r) => _userRecipes.any((u) => u.name == r.name);
+
+  /// True if another recipe (not [except]) already uses this name.
+  bool nameTaken(String name, {String? except}) {
+    final n = name.trim().toLowerCase();
+    return allRecipes.any((r) => r.name.toLowerCase() == n && r.name != except);
+  }
+
+  /// Replaces your recipe called [oldName]. Saved hearts, comments and your
+  /// rating follow the recipe if its name changes.
+  void updateUserRecipe(String oldName, Recipe updated) {
+    final i = _userRecipes.indexWhere((r) => r.name == oldName);
+    if (i == -1) return;
+    _userRecipes[i] = updated;
+    if (oldName != updated.name) {
+      if (_savedRecipes.remove(oldName)) _savedRecipes.add(updated.name);
+      final c = _comments.remove(oldName);
+      if (c != null) _comments[updated.name] = c;
+      final r = _myRatings.remove(oldName);
+      if (r != null) _myRatings[updated.name] = r;
+    }
+    // Backend needed: update the recipe on the server
+    notifyListeners();
+  }
+
+  void deleteUserRecipe(Recipe r) {
+    final before = _userRecipes.length;
+    _userRecipes.removeWhere((u) => u.name == r.name);
+    if (_userRecipes.length == before) return;
+    _savedRecipes.remove(r.name);
+    _comments.remove(r.name);
+    _myRatings.remove(r.name);
+    _chefScore = _chefScore >= 50 ? _chefScore - 50 : 0; // take back the upload points
+    // Backend needed: delete the recipe on the server
+    notifyListeners();
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // Star ratings — your own rating, blended into the recipe's average
+  // ════════════════════════════════════════════════════════════════════════
+  final Map<String, int> _myRatings = {};
+  int? myRating(Recipe r) => _myRatings[r.name];
+
+  void rate(Recipe r, int stars) {
+    final v = stars < 1 ? 1 : (stars > 5 ? 5 : stars);
+    if (_myRatings[r.name] == v) return;
+    _myRatings[r.name] = v;
+    // Backend needed: send the rating to the server
+    notifyListeners();
+  }
+
+  void clearRating(Recipe r) {
+    if (_myRatings.remove(r.name) != null) notifyListeners();
+  }
+
+  /// Average including your own rating (0 = nobody has rated it yet).
+  double ratingFor(Recipe r) {
+    final mine = _myRatings[r.name];
+    if (mine == null) return r.rating;
+    return (r.rating * r.ratingCount + mine) / (r.ratingCount + 1);
+  }
+
+  int ratingCountFor(Recipe r) => r.ratingCount + (_myRatings.containsKey(r.name) ? 1 : 0);
+
   // ════════════════════════════════════════════════════════════════════════
   // Saving to the device
   //
@@ -351,6 +437,8 @@ class AppState extends ChangeNotifier {
         'shoppingList': _shoppingList.map((i) => i.toJson()).toList(),
         'savedRecipes': _savedRecipes.toList(),
         'draft': _draft,
+        'onboarded': _onboarded,
+        'myRatings': _myRatings,
         'comments': _comments.map((k, v) => MapEntry(k, v.map((c) => c.toJson()).toList())),
       };
 
@@ -404,6 +492,18 @@ class AppState extends ChangeNotifier {
       _savedRecipes
         ..clear()
         ..addAll(strings(j['savedRecipes']));
+      // People who set up their kitchen before this screen existed skip it.
+      _onboarded = j['onboarded'] as bool? ?? (appliances.isNotEmpty || pantryIngredients.isNotEmpty);
+      _myRatings.clear();
+      final mr = j['myRatings'];
+      if (mr is Map) {
+        mr.forEach((k, v) {
+          if (v is num) {
+            final n = v.toInt();
+            _myRatings[k.toString()] = n < 1 ? 1 : (n > 5 ? 5 : n);
+          }
+        });
+      }
       final d = j['draft'];
       _draft = d is Map ? Map<String, dynamic>.from(d) : null;
       _comments.clear();

@@ -98,7 +98,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     }
 
     // 5. Sorting
-    if (widget.filter == 'topRated') results.sort((a, b) => b.rating.compareTo(a.rating));
+    if (widget.filter == 'topRated') results.sort((a, b) => s.ratingFor(b).compareTo(s.ratingFor(a)));
     if (widget.filter == 'recent') results = results.reversed.toList();
     if (_sortFastest) results.sort((a, b) => a.timeMinutes.compareTo(b.timeMinutes));
     if (_sortBestMatch && pantry.isNotEmpty) {

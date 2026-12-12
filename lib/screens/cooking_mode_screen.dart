@@ -388,6 +388,11 @@ class _DonePage extends StatelessWidget {
             Text('You cooked ${recipe.name}. Enjoy!',
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 17, color: AppColors.muted)),
             const SizedBox(height: 22),
+            Text(s.myRating(recipe) == null ? 'How was it?' : 'Thanks for rating!',
+                style: TextStyle(fontSize: 15, color: AppColors.muted)),
+            const SizedBox(height: 6),
+            StarRating(value: s.myRating(recipe) ?? 0, size: 36, onChanged: (v) => s.rate(recipe, v)),
+            const SizedBox(height: 18),
             OutlinedButton.icon(
               onPressed: () => s.toggleSaved(recipe),
               icon: Icon(saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
