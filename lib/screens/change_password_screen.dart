@@ -28,22 +28,41 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   void _toast(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
-  void _handleChangePassword() {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _handleChangePassword() async {
+    if (_busy) return;
     final oldPassword = _oldPasswordController.text;
     final newPassword = _newPasswordController.text;
     final confirmPassword = _confirmPasswordController.text;
 
+    String? error;
     if (oldPassword.isEmpty || newPassword.isEmpty || confirmPassword.isEmpty) {
-      return _toast('Fill in all three boxes');
+      error = 'Fill in all three boxes.';
+    } else if (newPassword != confirmPassword) {
+      error = "The new passwords don't match.";
     }
-    if (newPassword.length < 6) return _toast('Use at least 6 characters for the new password');
-    if (newPassword != confirmPassword) return _toast("The new passwords don't match");
-
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     // Backend needed: update password on server
-    final success = context.read<AppState>().changePassword(oldPassword, newPassword);
-    if (!success) return _toast('Your current password is incorrect');
+    final result = await context.read<AppState>().changePassword(oldPassword, newPassword);
+    if (!mounted) return;
+    if (result != null) {
+      setState(() {
+        _busy = false;
+        _error = result;
+      });
+      return;
+    }
     _toast('Password changed');
-    if (mounted) Navigator.pop(context);
+    Navigator.pop(context);
   }
 
   @override
@@ -62,6 +81,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       subtitle: 'Enter your current password, then pick a new one.',
       showBack: true,
       children: [
+        if (_error != null) FormError(_error!),
         AuthField(
           label: 'Current password',
           controller: _oldPasswordController,
@@ -84,7 +104,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           onSubmitted: (_) => _handleChangePassword(),
         ),
         FilledButton(
-          onPressed: _handleChangePassword,
+          onPressed: _busy ? null : _handleChangePassword,
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           child: const Text('Change password'),
         ),

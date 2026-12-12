@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:anycook/models/recipe.dart';
 import 'package:anycook/data/sample_recipes.dart';
+import 'package:anycook/state/local_auth.dart';
 
 class AppState extends ChangeNotifier {
   // ── Existing fields (unchanged API) ──────────────────────────────────────
@@ -13,16 +14,15 @@ class AppState extends ChangeNotifier {
   List<String> pantryIngredients = [];
 
   // ── Auth / identity ──────────────────────────────────────────────────────
+  // Accounts live in LocalAuth (device only, passwords hashed). `_session`
+  // is the signed-in account's id, or null for a guest.
+  final LocalAuth _auth = LocalAuth();
+  String? _session;
+
   String _username = 'Guest';
   String get username => _username;
 
-  // ⚠️  LOCAL-ONLY MOCK — plaintext password stored purely for the
-  //     change-password UI demo.  When a real backend is built, replace this
-  //     with proper hashed/server-side auth.  NEVER ship plaintext passwords.
-  String _password = '';
-  String get password => _password;
-
-  String _email = ''; // captured at sign-up; never displayed elsewhere
+  String _email = '';
   String get email => _email;
 
   // ── User-uploaded recipes ────────────────────────────────────────────────
@@ -115,80 +115,67 @@ class AppState extends ChangeNotifier {
   }
 
   // ── Auth methods ─────────────────────────────────────────────────────────
+  // Each returns null on success, or a friendly error message to show.
 
-  /// Existing login — now also stores username.
-  void logIn({String username = 'User'}) {
+  /// Continue without an account (guest data is kept separately).
+  Future<void> skipLogin() async {
+    await _switchTo(null);
     _hasEntered = true;
-    isLoggedIn = true;
-    _username = username;
     notifyListeners();
   }
 
-  /// Existing guest/skip — unchanged semantics.
-  void skipLogin() {
-    _hasEntered = true;
-    isLoggedIn = false;
-    _username = 'Guest';
-    notifyListeners();
+  /// [identifier] is a username or email.
+  Future<String?> loginWithUsername(String identifier, String password) async {
+    try {
+      final account = await _auth.signIn(identifier: identifier, password: password);
+      await _switchTo(account);
+      _hasEntered = true;
+      notifyListeners();
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    }
   }
 
-  /// Login with credentials (local-only mock — no real auth).
-  void loginWithUsername(String username, String password) {
-    _hasEntered = true;
-    // ⚠️  LOCAL-ONLY MOCK — see password field note above.
-    _username = username;
-    _password = password;
-    isLoggedIn = true;
-    // Backend needed: validate credentials against server
-    notifyListeners();
+  /// Creates an account and signs in. A guest's kitchen, pantry, recipes etc.
+  /// move into the new account so nothing set up so far is lost.
+  Future<String?> signup(String username, String password, String email) async {
+    try {
+      final account = await _auth.signUp(username: username, email: email, password: password);
+      final carryOver = _session == null ? _userJson() : null;
+      await _switchTo(account, carryOver: carryOver);
+      _hasEntered = true;
+      notifyListeners();
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    }
   }
 
-  /// Sign-up (local-only mock).
-  void signup(String username, String password, String email) {
-    _hasEntered = true;
-    _username = username;
-    _password = password; // ⚠️  LOCAL-ONLY MOCK
-    _email = email;
-    isLoggedIn = true;
-    // Backend needed: create account on server, send verification email
-    notifyListeners();
+  Future<String?> changePassword(String oldPassword, String newPassword) async {
+    final id = _session;
+    if (id == null) return 'Sign in first.';
+    try {
+      await _auth.changePassword(username: id, oldPassword: oldPassword, newPassword: newPassword);
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    }
   }
 
-  /// Change password (local-only mock validation).
-  /// Returns true if old password matched and was changed, false otherwise.
-  bool changePassword(String oldPassword, String newPassword) {
-    // ⚠️  LOCAL-ONLY MOCK — real implementation needs server-side hashing.
-    // Passwords are never saved to the device, so after a restart there is
-    // nothing to compare against: accept the change in that case.
-    if (_password.isNotEmpty && oldPassword != _password) return false;
-    _password = newPassword;
-    // Backend needed: update password hash on server
-    notifyListeners();
-    return true;
+  Future<String?> resetPassword(String username, String email, String newPassword) async {
+    try {
+      await _auth.resetPassword(username: username, email: email, newPassword: newPassword);
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    }
   }
 
-  /// Log out — resets everything back to guest state.
-  void logout() {
-    isLoggedIn = false;
-    _username = 'Guest';
-    _password = '';
-    _email = '';
-    appliances = [];
-    pantryIngredients = [];
-    _userRecipes.clear();
-    _measurementUnit = MeasurementUnit.metric;
-    _hideUnmakeableRecipes = false;
-    _searchHistory.clear();
-    _chefScore = 0;
-    _bio = '';
-    _location = '';
-    _profilePhotoUrl = null;
+  /// Sign out. Your data stays saved in your account for next time.
+  Future<void> logout() async {
+    await _switchTo(null);
     _hasEntered = false;
-    _onboarded = false;
-    _shoppingList.clear();
-    _savedRecipes.clear();
-    _draft = null;
-    // Comments and the day/night choice are kept: they belong to the device.
     notifyListeners();
   }
 
@@ -396,11 +383,16 @@ class AppState extends ChangeNotifier {
   // ════════════════════════════════════════════════════════════════════════
   // Saving to the device
   //
-  // Every change calls notifyListeners(), so we save shortly after each one
-  // (batched, so typing in a field doesn't write on every key press).
-  // Passwords are deliberately NOT saved.
+  // Two kinds of saved data:
+  //  • device: day/night, who is signed in, comments (shared on this device)
+  //  • per account (or guest): kitchen, pantry, recipes, lists, ratings…
+  // Every change calls notifyListeners(), and we save shortly after
+  // (batched, so typing doesn't write on every key press).
   // ════════════════════════════════════════════════════════════════════════
-  static const _storageKey = 'anycook_state_v1';
+  static const _deviceKey = 'anycook_device_v1';
+  static const _oldKey = 'anycook_state_v1'; // before accounts existed
+  static String _userKey(String? id) => 'anycook_user_v1::${id ?? 'guest'}';
+
   Timer? _saveTimer;
   bool _loading = false;
 
@@ -409,7 +401,7 @@ class AppState extends ChangeNotifier {
     super.notifyListeners();
     if (_loading) return;
     _saveTimer?.cancel();
-    _saveTimer = Timer(const Duration(milliseconds: 400), _save);
+    _saveTimer = Timer(const Duration(milliseconds: 400), _saveNow);
   }
 
   @override
@@ -418,11 +410,14 @@ class AppState extends ChangeNotifier {
     super.dispose();
   }
 
-  Map<String, dynamic> _toJson() => {
-        'isLoggedIn': isLoggedIn,
+  Map<String, dynamic> _deviceJson() => {
+        'darkMode': _darkMode,
+        'session': _session,
         'hasEntered': _hasEntered,
-        'username': _username,
-        'email': _email,
+        'comments': _comments.map((k, v) => MapEntry(k, v.map((c) => c.toJson()).toList())),
+      };
+
+  Map<String, dynamic> _userJson() => {
         'appliances': appliances,
         'pantry': pantryIngredients,
         'userRecipes': _userRecipes.map((r) => r.toJson()).toList(),
@@ -433,86 +428,138 @@ class AppState extends ChangeNotifier {
         'bio': _bio,
         'location': _location,
         'profilePhotoUrl': _profilePhotoUrl,
-        'darkMode': _darkMode,
         'shoppingList': _shoppingList.map((i) => i.toJson()).toList(),
         'savedRecipes': _savedRecipes.toList(),
         'draft': _draft,
         'onboarded': _onboarded,
         'myRatings': _myRatings,
-        'comments': _comments.map((k, v) => MapEntry(k, v.map((c) => c.toJson()).toList())),
       };
 
-  Future<void> _save() async {
+  Future<void> _saveNow() async {
+    _saveTimer?.cancel();
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_storageKey, jsonEncode(_toJson()));
+      await prefs.setString(_deviceKey, jsonEncode(_deviceJson()));
+      await prefs.setString(_userKey(_session), jsonEncode(_userJson()));
     } catch (e) {
-      debugPrint('AnyCook: could not save state: $e');
+      debugPrint('AnyCook: could not save: $e');
     }
+  }
+
+  static List<String> _strings(Object? v) => (v as List?)?.map((e) => e.toString()).toList() ?? <String>[];
+  static List<Map<String, dynamic>> _maps(Object? v) =>
+      (v as List?)?.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList() ?? [];
+
+  /// Puts the given account's (or guest's) data in memory. Empty map = fresh.
+  void _applyUser(Map<String, dynamic> j) {
+    appliances = _strings(j['appliances']);
+    pantryIngredients = _strings(j['pantry']);
+    _userRecipes
+      ..clear()
+      ..addAll(_maps(j['userRecipes']).map(recipeFromJson));
+    _measurementUnit = MeasurementUnit.values.firstWhere(
+      (u) => u.name == j['measurementUnit'],
+      orElse: () => MeasurementUnit.metric,
+    );
+    _hideUnmakeableRecipes = j['hideUnmakeable'] as bool? ?? false;
+    _searchHistory
+      ..clear()
+      ..addAll(_strings(j['searchHistory']));
+    _chefScore = (j['chefScore'] as num?)?.toInt() ?? 0;
+    _bio = j['bio'] as String? ?? '';
+    _location = j['location'] as String? ?? '';
+    _profilePhotoUrl = j['profilePhotoUrl'] as String?;
+    _shoppingList
+      ..clear()
+      ..addAll(_maps(j['shoppingList']).map(ShoppingItem.fromJson));
+    _savedRecipes
+      ..clear()
+      ..addAll(_strings(j['savedRecipes']));
+    final d = j['draft'];
+    _draft = d is Map ? Map<String, dynamic>.from(d) : null;
+    // People who set up their kitchen before the setup screen existed skip it.
+    _onboarded = j['onboarded'] as bool? ?? (appliances.isNotEmpty || pantryIngredients.isNotEmpty);
+    _myRatings.clear();
+    final mr = j['myRatings'];
+    if (mr is Map) {
+      mr.forEach((k, v) {
+        if (v is num) {
+          final n = v.toInt();
+          _myRatings[k.toString()] = n < 1 ? 1 : (n > 5 ? 5 : n);
+        }
+      });
+    }
+  }
+
+  Future<Map<String, dynamic>> _readUser(SharedPreferences prefs, String? id) async {
+    final raw = prefs.getString(_userKey(id));
+    if (raw == null) return {};
+    try {
+      return Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Saves the current person's data, then loads [account]'s (null = guest).
+  /// [carryOver] replaces the loaded data (used when a guest signs up).
+  Future<void> _switchTo(Account? account, {Map<String, dynamic>? carryOver}) async {
+    await _saveNow();
+    final prefs = await SharedPreferences.getInstance();
+    _loading = true;
+    try {
+      _session = account?.id;
+      _username = account?.username ?? 'Guest';
+      _email = account?.email ?? '';
+      isLoggedIn = account != null;
+      _applyUser(carryOver ?? await _readUser(prefs, _session));
+      if (carryOver != null && account != null) {
+        // The guest's things now belong to the new account; start guest fresh.
+        await prefs.remove(_userKey(null));
+      }
+    } finally {
+      _loading = false;
+    }
+    await _saveNow();
   }
 
   /// Loads what was saved last time. Call once at startup, before runApp.
   Future<void> load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_storageKey);
-      if (raw == null) return;
-      final j = jsonDecode(raw) as Map<String, dynamic>;
-      _loading = true;
-
-      List<String> strings(Object? v) => (v as List?)?.map((e) => e.toString()).toList() ?? <String>[];
-      List<Map<String, dynamic>> maps(Object? v) =>
-          (v as List?)?.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList() ?? [];
-
-      isLoggedIn = j['isLoggedIn'] as bool? ?? false;
-      _hasEntered = j['hasEntered'] as bool? ?? false;
-      _username = j['username'] as String? ?? 'Guest';
-      _email = j['email'] as String? ?? '';
-      appliances = strings(j['appliances']);
-      pantryIngredients = strings(j['pantry']);
-      _userRecipes
-        ..clear()
-        ..addAll(maps(j['userRecipes']).map(recipeFromJson));
-      _measurementUnit = MeasurementUnit.values.firstWhere(
-        (u) => u.name == j['measurementUnit'],
-        orElse: () => MeasurementUnit.metric,
-      );
-      _hideUnmakeableRecipes = j['hideUnmakeable'] as bool? ?? false;
-      _searchHistory
-        ..clear()
-        ..addAll(strings(j['searchHistory']));
-      _chefScore = (j['chefScore'] as num?)?.toInt() ?? 0;
-      _bio = j['bio'] as String? ?? '';
-      _location = j['location'] as String? ?? '';
-      _profilePhotoUrl = j['profilePhotoUrl'] as String?;
-      _darkMode = j['darkMode'] as bool? ?? false;
-      _shoppingList
-        ..clear()
-        ..addAll(maps(j['shoppingList']).map(ShoppingItem.fromJson));
-      _savedRecipes
-        ..clear()
-        ..addAll(strings(j['savedRecipes']));
-      // People who set up their kitchen before this screen existed skip it.
-      _onboarded = j['onboarded'] as bool? ?? (appliances.isNotEmpty || pantryIngredients.isNotEmpty);
-      _myRatings.clear();
-      final mr = j['myRatings'];
-      if (mr is Map) {
-        mr.forEach((k, v) {
-          if (v is num) {
-            final n = v.toInt();
-            _myRatings[k.toString()] = n < 1 ? 1 : (n > 5 ? 5 : n);
-          }
-        });
+      var device = <String, dynamic>{};
+      final rawDevice = prefs.getString(_deviceKey);
+      if (rawDevice != null) {
+        device = Map<String, dynamic>.from(jsonDecode(rawDevice) as Map);
+      } else {
+        // First run with accounts: move the old single save into "guest".
+        final old = prefs.getString(_oldKey);
+        if (old != null) {
+          final j = Map<String, dynamic>.from(jsonDecode(old) as Map);
+          device = {'darkMode': j['darkMode'], 'hasEntered': j['hasEntered'], 'comments': j['comments']};
+          await prefs.setString(_userKey(null), jsonEncode(j));
+        }
       }
-      final d = j['draft'];
-      _draft = d is Map ? Map<String, dynamic>.from(d) : null;
+
+      _loading = true;
+      _darkMode = device['darkMode'] as bool? ?? false;
+      _hasEntered = device['hasEntered'] as bool? ?? false;
       _comments.clear();
-      final c = j['comments'];
+      final c = device['comments'];
       if (c is Map) {
         c.forEach((key, value) {
-          _comments[key.toString()] = maps(value).map(RecipeComment.fromJson).toList();
+          _comments[key.toString()] = _maps(value).map(RecipeComment.fromJson).toList();
         });
       }
+
+      // Restore the signed-in account, if it still exists.
+      final sessionId = device['session'] as String?;
+      final account = sessionId == null ? null : await _auth.find(sessionId);
+      _session = account?.id;
+      _username = account?.username ?? 'Guest';
+      _email = account?.email ?? '';
+      isLoggedIn = account != null;
+      _applyUser(await _readUser(prefs, _session));
     } catch (e) {
       debugPrint('AnyCook: saved data could not be read, starting fresh: $e');
     } finally {

@@ -37,6 +37,7 @@ dependencies:
   provider: ^6.1.5+1
   shared_preferences: ^2.3.0
   image_picker: ^1.1.2
+  crypto: ^3.0.3
   flutter_animate: ^4.5.2
   animations: ^2.0.11
 

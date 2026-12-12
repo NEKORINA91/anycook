@@ -78,8 +78,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  void _toLogin({bool logOut = false}) {
-    if (logOut) context.read<AppState>().logout();
+  Future<void> _toLogin({bool logOut = false}) async {
+    if (logOut) await context.read<AppState>().logout();
+    if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => LoginScreen()),
       (route) => false,

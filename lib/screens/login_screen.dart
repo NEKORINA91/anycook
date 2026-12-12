@@ -19,6 +19,8 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _busy = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -34,11 +36,25 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  void _signIn() {
-    context.read<AppState>().loginWithUsername(
-          _usernameController.text.trim().isEmpty ? 'User' : _usernameController.text.trim(),
+  Future<void> _signIn() async {
+    if (_busy) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final error = await context.read<AppState>().loginWithUsername(
+          _usernameController.text,
           _passwordController.text,
         );
+    if (!mounted) return;
+    if (error != null) {
+      setState(() {
+        _busy = false;
+        _error = error;
+      });
+      return;
+    }
     _goToDiscovery();
   }
 
@@ -47,10 +63,11 @@ class _LoginScreenState extends State<LoginScreen> {
     watchDarkMode(context);
     return AuthLayout(
       title: 'Welcome back',
-      subtitle: 'Sign in with your username.',
+      subtitle: 'Sign in with your username or email.',
       children: [
+        if (_error != null) FormError(_error!),
         AuthField(
-          label: 'Username',
+          label: 'Username or email',
           controller: _usernameController,
           hint: 'moonmaiden',
           textInputAction: TextInputAction.next,
@@ -79,9 +96,15 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
         FilledButton(
-          onPressed: _signIn,
+          onPressed: _busy ? null : _signIn,
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          child: const Text('Sign in'),
+          child: _busy
+              ? SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2.4, color: AppColors.onAccent),
+                )
+              : const Text('Sign in'),
         ),
         Row(
           children: [
@@ -94,9 +117,9 @@ class _LoginScreenState extends State<LoginScreen> {
           ],
         ),
         OutlinedButton(
-          onPressed: () {
-            context.read<AppState>().skipLogin();
-            _goToDiscovery();
+          onPressed: () async {
+            await context.read<AppState>().skipLogin();
+            if (mounted) _goToDiscovery();
           },
           style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           child: const Text('Continue as guest'),
@@ -278,6 +301,31 @@ class AuthField extends StatelessWidget {
           decoration: InputDecoration(hintText: hint, suffixIcon: suffix, errorText: errorText),
         ),
       ],
+    );
+  }
+}
+
+/// Red box at the top of a form for errors like "Wrong password".
+class FormError extends StatelessWidget {
+  final String message;
+  const FormError(this.message, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(color: AppColors.redBg, borderRadius: BorderRadius.circular(14)),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.error_outline_rounded, size: 20, color: AppColors.redInk),
+            const SizedBox(width: 10),
+            Expanded(child: Text(message, style: TextStyle(color: AppColors.redInk, fontSize: 14, height: 1.4))),
+          ],
+        ),
+      ),
     );
   }
 }

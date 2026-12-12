@@ -95,7 +95,7 @@
   <script>
     // Match the loading screen to the day/night choice saved by the app.
     try {
-      var saved = localStorage.getItem('flutter.anycook_state_v1');
+      var saved = localStorage.getItem('flutter.anycook_device_v1');
       if (saved) {
         var state = JSON.parse(JSON.parse(saved));
         if (state && state.darkMode) document.documentElement.classList.add('dark');
