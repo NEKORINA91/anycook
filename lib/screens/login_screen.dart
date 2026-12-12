@@ -6,6 +6,7 @@ import 'package:anycook/screens/signup_screen.dart';
 import 'package:anycook/screens/forgot_password_screen.dart';
 import 'package:anycook/theme/app_theme.dart';
 import 'package:anycook/widgets/ui.dart';
+import 'package:anycook/theme/theme_reveal.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -29,7 +30,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void _goToDiscovery() {
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (_) => const DiscoveryScreen()),
+      MaterialPageRoute(builder: (_) => DiscoveryScreen()),
     );
   }
 
@@ -43,6 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    watchDarkMode(context);
     return AuthLayout(
       title: 'Welcome back',
       subtitle: 'Sign in with your username.',
@@ -71,7 +73,7 @@ class _LoginScreenState extends State<LoginScreen> {
           child: TextButton(
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()),
+              MaterialPageRoute(builder: (_) => ForgotPasswordScreen()),
             ),
             child: const Text('Forgot password?'),
           ),
@@ -81,7 +83,7 @@ class _LoginScreenState extends State<LoginScreen> {
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           child: const Text('Sign in'),
         ),
-        const Row(
+        Row(
           children: [
             Expanded(child: Divider()),
             Padding(
@@ -103,11 +105,11 @@ class _LoginScreenState extends State<LoginScreen> {
           alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            const Text('New to AnyCook?', style: TextStyle(color: AppColors.muted, fontSize: 14)),
+            Text('New to AnyCook?', style: TextStyle(color: AppColors.muted, fontSize: 14)),
             TextButton(
               onPressed: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const SignupScreen()),
+                MaterialPageRoute(builder: (_) => SignupScreen()),
               ),
               child: const Text('Create an account'),
             ),
@@ -139,7 +141,7 @@ class AuthLayout extends StatelessWidget {
     final wide = isWide(context);
 
     final brand = GlowBackground(
-      base: const Color(0xFFFBF5EE),
+      base: AppColors.heroBase,
       child: Padding(
         padding: EdgeInsets.all(wide ? 40 : 24),
         child: Column(
@@ -155,7 +157,12 @@ class AuthLayout extends StatelessWidget {
                     onPressed: () => Navigator.maybePop(context),
                     icon: const Icon(Icons.arrow_back_rounded),
                   ),
-                const Logo(),
+                Logo(),
+                const Spacer(),
+                ThemeToggleButton(
+                  dark: context.watch<AppState>().darkMode,
+                  onToggle: context.read<AppState>().toggleDarkMode,
+                ),
               ],
             ),
             SizedBox(height: wide ? 0 : 28),
@@ -169,7 +176,7 @@ class AuthLayout extends StatelessWidget {
                     style: AppTheme.display(size: wide ? 64 : 36, weight: FontWeight.w300, height: 1.03),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'Save your appliances, keep your pantry in sync and climb from Taste Tester to Head Chef.',
                     style: TextStyle(fontSize: 16, height: 1.6, color: AppColors.muted),
                   ),
@@ -177,14 +184,14 @@ class AuthLayout extends StatelessWidget {
               ),
             ),
             if (wide)
-              const Wrap(
+              Wrap(
                 spacing: 10,
                 runSpacing: 10,
                 children: [
                   Tag(label: 'Taste Tester', bg: AppColors.surface, ink: AppColors.ink, fontSize: 13),
                   Tag(label: 'Home Cook', bg: AppColors.surface, ink: AppColors.ink, fontSize: 13),
                   Tag(label: 'Sous Chef', bg: AppColors.surface, ink: AppColors.ink, fontSize: 13),
-                  Tag(label: 'Head Chef', bg: AppColors.ink, ink: Colors.white, fontSize: 13),
+                  Tag(label: 'Head Chef', bg: AppColors.ink, ink: AppColors.onInk, fontSize: 13),
                 ],
               ),
           ],
@@ -202,7 +209,7 @@ class AuthLayout extends StatelessWidget {
             children: staggerIn(context, [
               Text(title, style: AppTheme.display(size: 32)),
               const SizedBox(height: 6),
-              Text(subtitle, style: const TextStyle(fontSize: 15, color: AppColors.muted)),
+              Text(subtitle, style: TextStyle(fontSize: 15, color: AppColors.muted)),
               const SizedBox(height: 24),
               for (final c in children) ...[c, const SizedBox(height: 14)],
             ]),

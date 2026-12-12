@@ -7,5 +7,5 @@ class PantryScreen extends StatelessWidget {
   const PantryScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => const KitchenSetupScreen();
+  Widget build(BuildContext context) => KitchenSetupScreen();
 }

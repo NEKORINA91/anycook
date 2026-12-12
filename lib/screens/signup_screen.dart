@@ -4,6 +4,7 @@ import 'package:anycook/state/app_state.dart';
 import 'package:anycook/screens/discovery_screen.dart';
 import 'package:anycook/screens/login_screen.dart';
 import 'package:anycook/theme/app_theme.dart';
+import 'package:anycook/widgets/ui.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -93,12 +94,12 @@ class _SignupScreenState extends State<SignupScreen> {
               onPressed: () {
                 Navigator.pop(context);
               },
-              child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+              child: Text('Cancel', style: TextStyle(color: AppColors.muted)),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFC2502A),
-                foregroundColor: Colors.white,
+                backgroundColor: AppColors.accent,
+                foregroundColor: AppColors.onAccent,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               onPressed: () {
@@ -107,7 +108,7 @@ class _SignupScreenState extends State<SignupScreen> {
                   Navigator.pop(context);
                   Navigator.pushReplacement(
                     context,
-                    MaterialPageRoute(builder: (_) => const DiscoveryScreen()),
+                    MaterialPageRoute(builder: (_) => DiscoveryScreen()),
                   );
                 }
               },
@@ -122,10 +123,10 @@ class _SignupScreenState extends State<SignupScreen> {
   InputDecoration _fieldDecoration(String hint, IconData icon) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: Colors.grey, fontSize: 14),
-      prefixIcon: Icon(icon, color: Colors.grey),
+      hintStyle: TextStyle(color: AppColors.muted, fontSize: 14),
+      prefixIcon: Icon(icon, color: AppColors.muted),
       filled: true,
-      fillColor: Colors.white,
+      fillColor: AppColors.surface,
       contentPadding: const EdgeInsets.symmetric(vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -137,13 +138,14 @@ class _SignupScreenState extends State<SignupScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFC2502A), width: 1.5),
+        borderSide: BorderSide(color: AppColors.accent, width: 1.5),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    watchDarkMode(context);
     return AuthLayout(
       title: 'Create your account',
       subtitle: 'Start as a Taste Tester. Share recipes to climb the ranks.',
@@ -185,7 +187,7 @@ class _SignupScreenState extends State<SignupScreen> {
           alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            const Text('Already have an account?', style: TextStyle(color: AppColors.muted, fontSize: 14)),
+            Text('Already have an account?', style: TextStyle(color: AppColors.muted, fontSize: 14)),
             TextButton(onPressed: () => Navigator.maybePop(context), child: const Text('Sign in')),
           ],
         ),

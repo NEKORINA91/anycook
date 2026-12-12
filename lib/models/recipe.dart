@@ -151,3 +151,58 @@ int currentRankThreshold(int score) {
   if (score >= 100) return 100;
   return 0;
 }
+// ── Saving to / loading from the device (JSON) ─────────────────────────────
+
+extension IngredientJson on Ingredient {
+  Map<String, dynamic> toJson() => {'name': name, 'amount': amount, 'unit': unit};
+}
+
+Ingredient ingredientFromJson(Map<String, dynamic> j) => Ingredient(
+      name: j['name'] as String? ?? '',
+      amount: (j['amount'] as num?)?.toDouble() ?? 0,
+      unit: j['unit'] as String? ?? 'pcs',
+    );
+
+extension RecipeStepJson on RecipeStep {
+  Map<String, dynamic> toJson() => {'title': title, 'description': description};
+}
+
+RecipeStep recipeStepFromJson(Map<String, dynamic> j) => RecipeStep(
+      title: j['title'] as String? ?? '',
+      description: j['description'] as String? ?? '',
+    );
+
+extension RecipeJson on Recipe {
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'requiredAppliances': requiredAppliances,
+        'requiredIngredients': requiredIngredients,
+        'timeMinutes': timeMinutes,
+        'ingredientDetails': ingredientDetails.map((i) => i.toJson()).toList(),
+        'steps': steps.map((s) => s.toJson()).toList(),
+        'photoUrls': photoUrls,
+        'videoUrl': videoUrl,
+        'rating': rating,
+        'ratingCount': ratingCount,
+        'creatorName': creatorName,
+      };
+}
+
+Recipe recipeFromJson(Map<String, dynamic> j) {
+  List<String> strings(Object? v) => (v as List?)?.map((e) => e.toString()).toList() ?? <String>[];
+  List<Map<String, dynamic>> maps(Object? v) =>
+      (v as List?)?.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList() ?? [];
+  return Recipe(
+    name: j['name'] as String? ?? 'Untitled',
+    requiredAppliances: strings(j['requiredAppliances']),
+    requiredIngredients: strings(j['requiredIngredients']),
+    timeMinutes: (j['timeMinutes'] as num?)?.toInt() ?? 0,
+    ingredientDetails: maps(j['ingredientDetails']).map(ingredientFromJson).toList(),
+    steps: maps(j['steps']).map(recipeStepFromJson).toList(),
+    photoUrls: strings(j['photoUrls']),
+    videoUrl: j['videoUrl'] as String?,
+    rating: (j['rating'] as num?)?.toDouble() ?? 0,
+    ratingCount: (j['ratingCount'] as num?)?.toInt() ?? 0,
+    creatorName: j['creatorName'] as String? ?? 'Unknown Chef',
+  );
+}

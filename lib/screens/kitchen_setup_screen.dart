@@ -89,7 +89,7 @@ class _KitchenSetupScreenState extends State<KitchenSetupScreen> {
             spacing: 12,
             children: [
               Text('Appliances', style: AppTheme.display(size: 26)),
-              Text('${s.appliances.length} selected', style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+              Text('${s.appliances.length} selected', style: TextStyle(fontSize: 13, color: AppColors.muted)),
             ],
           ),
           const SizedBox(height: 18),
@@ -123,7 +123,7 @@ class _KitchenSetupScreenState extends State<KitchenSetupScreen> {
                   controller: _ingredient,
                   onChanged: (_) => setState(() {}),
                   onSubmitted: (v) => _add(s, v),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'Add an ingredient, like rice or eggs',
                     fillColor: AppColors.bg,
                   ),
@@ -134,6 +134,7 @@ class _KitchenSetupScreenState extends State<KitchenSetupScreen> {
                 onPressed: () => _add(s, _ingredient.text),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.ink,
+                  foregroundColor: AppColors.onInk,
                   minimumSize: const Size(0, 52),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
@@ -154,14 +155,14 @@ class _KitchenSetupScreenState extends State<KitchenSetupScreen> {
                     backgroundColor: AppColors.accentSoft,
                     side: BorderSide.none,
                     shape: const StadiumBorder(),
-                    labelStyle: const TextStyle(color: AppColors.accentInk, fontWeight: FontWeight.w600),
+                    labelStyle: TextStyle(color: AppColors.accentInk, fontWeight: FontWeight.w600),
                   ),
               ],
             ),
           ],
           const SizedBox(height: 16),
           if (s.pantryIngredients.isEmpty)
-            const Text('Your pantry is empty. Add 3 things to start seeing green matches.',
+            Text('Your pantry is empty. Add 3 things to start seeing green matches.',
                 style: TextStyle(color: AppColors.muted))
           else
             Wrap(
@@ -180,7 +181,7 @@ class _KitchenSetupScreenState extends State<KitchenSetupScreen> {
                         IconButton(
                           tooltip: 'Remove $p',
                           onPressed: () => s.removeIngredient(p),
-                          icon: const Icon(Icons.close_rounded, size: 14, color: AppColors.muted),
+                          icon: Icon(Icons.close_rounded, size: 14, color: AppColors.muted),
                           style: IconButton.styleFrom(
                             backgroundColor: AppColors.surface,
                             minimumSize: const Size(28, 28),
@@ -199,11 +200,11 @@ class _KitchenSetupScreenState extends State<KitchenSetupScreen> {
 
     final matches = Container(
       padding: const EdgeInsets.all(26),
-      decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(24)),
+      decoration: BoxDecoration(color: AppColors.night, borderRadius: BorderRadius.circular(24)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Eyebrow('Your matches', color: Color(0xFFD6CEC5)),
+          Eyebrow('Your matches', color: AppColors.nightMuted),
           const SizedBox(height: 14),
           Text('${makeable.length}', style: AppTheme.display(size: 64, weight: FontWeight.w300, color: Colors.white, height: 1)),
           const SizedBox(height: 10),
@@ -211,7 +212,7 @@ class _KitchenSetupScreenState extends State<KitchenSetupScreen> {
             s.appliances.isEmpty
                 ? 'recipes so far. Pick your appliances to narrow it down to what you can really make.'
                 : '${makeable.length == 1 ? 'recipe fits' : 'recipes fit'} your appliances.',
-            style: const TextStyle(fontSize: 15, height: 1.6, color: Color(0xFFD6CEC5)),
+            style: TextStyle(fontSize: 15, height: 1.6, color: AppColors.nightMuted),
           ),
           if (s.pantryIngredients.isNotEmpty) ...[
             const SizedBox(height: 14),
@@ -229,7 +230,7 @@ class _KitchenSetupScreenState extends State<KitchenSetupScreen> {
             onPressed: () => goToTab(context, NavTab.search),
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.accentBright,
-              foregroundColor: AppColors.ink,
+              foregroundColor: const Color(0xFF1C1917),
               minimumSize: const Size.fromHeight(50),
             ),
             child: const Text('Show my recipes'),
@@ -245,7 +246,7 @@ class _KitchenSetupScreenState extends State<KitchenSetupScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: staggerIn(context, [
             SizedBox(height: wide ? 24 : 8),
-            const PageTitle("Tell us what you cook with. We'll do the rest.", eyebrow: 'My kitchen'),
+            PageTitle("Tell us what you cook with. We'll do the rest.", eyebrow: 'My kitchen'),
             SizedBox(height: wide ? 36 : 24),
             SplitLayout(
               firstFlex: 2,
@@ -305,7 +306,7 @@ class _ApplianceTile extends StatelessWidget {
                       color: selected ? AppColors.accent : AppColors.lineStrong,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.check_rounded, size: 14, color: Colors.white),
+                    child: Icon(Icons.check_rounded, size: 14, color: selected ? AppColors.onAccent : AppColors.surface),
                   ),
                 ],
               ),

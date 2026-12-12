@@ -2,84 +2,118 @@ import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
-/// AnyCook "soft glow" palette — matches the AnyCook redesign canvas.
+/// AnyCook colours. Every colour has a day and a night version; which one you
+/// get depends on [AppColors.isDark], which the app sets from the user's
+/// theme choice before each build. Because these are getters, don't use them
+/// inside `const` widgets or as default parameter values.
 class AppColors {
   AppColors._();
 
-  static const bg = Color(0xFFFCFAF7); // page background
-  static const surface = Color(0xFFFFFFFF); // cards
-  static const stone = Color(0xFFF4EFE9); // quiet fills, segmented controls
-  static const line = Color(0xFFEEE8E1); // card borders
-  static const lineStrong = Color(0xFFE7E1DA); // inputs, outline buttons
-  static const ink = Color(0xFF1C1917); // main text, dark buttons
-  static const muted = Color(0xFF6B635C); // secondary text
+  /// Set by AnyCookApp from AppState.darkMode. Don't change it anywhere else.
+  static bool isDark = false;
 
-  static const accent = Color(0xFFC2410C); // buttons, links (passes contrast on white)
+  static Color _p(int day, int night) => Color(isDark ? night : day);
+
+  // ── Surfaces & text ──────────────────────────────────────────────────────
+  static Color get bg => _p(0xFFFCFAF7, 0xFF121010); // page background
+  static Color get surface => _p(0xFFFFFFFF, 0xFF1C1917); // cards
+  static Color get stone => _p(0xFFF4EFE9, 0xFF28221F); // quiet fills
+  static Color get line => _p(0xFFEEE8E1, 0xFF2C2623); // card borders
+  static Color get lineStrong => _p(0xFFE7E1DA, 0xFF3A332F); // inputs, outline buttons
+  static Color get dash => _p(0xFFD6CEC5, 0xFF4A423D); // dashed borders, faint icons
+  static Color get ink => _p(0xFF1C1917, 0xFFF4EFE9); // main text
+  static Color get muted => _p(0xFF6B635C, 0xFFA89F97); // secondary text
+  static Color get onInk => _p(0xFFFFFFFF, 0xFF1C1917); // text on an ink-coloured fill
+
+  /// Always-dark surfaces (floating nav bar, dark pill, "Your matches" card).
+  static Color get night => _p(0xFF1C1917, 0xFF2A2421);
+  static const onNight = Color(0xFFFFFFFF);
+  static Color get nightMuted => _p(0xFFD6CEC5, 0xFFB8AEA6);
+
+  // ── Accent ───────────────────────────────────────────────────────────────
+  static Color get accent => _p(0xFFC2410C, 0xFFF26B1D); // buttons, links
+  static Color get onAccent => _p(0xFFFFFFFF, 0xFF1C1917); // text on accent buttons
   static const accentBright = Color(0xFFF26B1D); // icon squares, highlights
-  static const accentSoft = Color(0xFFFFF1E8); // selected chip fill
-  static const accentInk = Color(0xFF9A3412); // text on accentSoft
+  static Color get accentSoft => _p(0xFFFFF1E8, 0xFF3A2418); // selected chip fill
+  static Color get accentInk => _p(0xFF9A3412, 0xFFF7A877); // text on accentSoft
 
-  static const lilac = Color(0xFFEDE7FB);
-  static const lilacInk = Color(0xFF4C3A99);
-  static const lilacDeep = Color(0xFF2E2266);
-  static const mint = Color(0xFFE6F4EA);
-  static const peach = Color(0xFFFCE3CF);
-  static const butter = Color(0xFFFBEFC8);
+  // ── Pastels ──────────────────────────────────────────────────────────────
+  static Color get lilac => _p(0xFFEDE7FB, 0xFF2A2440);
+  static Color get lilacInk => _p(0xFF4C3A99, 0xFFC9BCF5);
+  static Color get lilacDeep => _p(0xFF2E2266, 0xFFE7E0FF);
+  static Color get lilacBar => _p(0xFF6D55D1, 0xFF9D88F0);
+  static Color get lilacTrack => _p(0xFFD9CFF6, 0xFF3B3358);
+  static Color get mint => _p(0xFFE6F4EA, 0xFF1B2E22);
+  static Color get peach => _p(0xFFFCE3CF, 0xFF3A2A20);
+  static Color get butter => _p(0xFFFBEFC8, 0xFF383019);
+  static Color get butterInk => _p(0xFF8A5A00, 0xFFF2C46D);
 
-  // Match tiers
-  static const greenBg = Color(0xFFE3F2E7);
-  static const greenInk = Color(0xFF1E6B3A);
-  static const amberBg = Color(0xFFFCEFD6);
-  static const amberInk = Color(0xFF7A4F00);
-  static const redBg = Color(0xFFFBE4E1);
-  static const redInk = Color(0xFF9B2C24);
+  // ── Match tiers ──────────────────────────────────────────────────────────
+  static Color get greenBg => _p(0xFFE3F2E7, 0xFF1C3325);
+  static Color get greenInk => _p(0xFF1E6B3A, 0xFF8FD3A3);
+  static Color get amberBg => _p(0xFFFCEFD6, 0xFF3A2E16);
+  static Color get amberInk => _p(0xFF7A4F00, 0xFFF2C46D);
+  static Color get amberDot => _p(0xFFB45309, 0xFFD9822B);
+  static Color get redBg => _p(0xFFFBE4E1, 0xFF3D1F1C);
+  static Color get redInk => _p(0xFF9B2C24, 0xFFF2A49C);
   static const star = Color(0xFFE0A21B);
 
-  // Older names still used by a few screens (signup, forgot password…)
-  static const cream = bg;
-  static const sand = stone;
-  static const terracotta = accent;
-  static const terracottaDeep = accentInk;
-  static const sage = greenInk;
+  // ── Background glow ──────────────────────────────────────────────────────
+  static Color get heroBase => _p(0xFFFBF5EE, 0xFF1A1614);
+  static Color get glowLilac => _p(0xFFF3E8FF, 0xFF2A2140);
+  static Color get glowPeach => _p(0xFFFFE4D2, 0xFF3A2418);
+  static Color get glowMint => _p(0xFFE6F4EA, 0xFF16291D);
+
+  // Older names still used in a few places.
+  static Color get cream => bg;
+  static Color get sand => stone;
+  static Color get terracotta => accent;
+  static Color get terracottaDeep => accentInk;
+  static Color get sage => greenInk;
   static const mustard = star;
-  static const brick = redInk;
+  static Color get brick => redInk;
 }
 
 class AppTheme {
   AppTheme._();
 
-  /// Display font (Inter Tight, light) for headlines and titles.
+  /// Display font (Inter Tight) for headlines and titles.
   static TextStyle display({
     double size = 22,
     FontWeight weight = FontWeight.w400,
-    Color color = AppColors.ink,
+    Color? color,
     double? height,
   }) =>
       TextStyle(
         fontFamily: 'InterTight',
         fontSize: size,
         fontWeight: weight,
-        color: color,
+        color: color ?? AppColors.ink,
         height: height,
         letterSpacing: size >= 32 ? -0.035 * size : -0.02 * size,
       );
 
   /// Small uppercase label ("PICKED FOR YOUR KITCHEN").
-  static TextStyle eyebrow({Color color = AppColors.muted}) => TextStyle(
+  static TextStyle eyebrow({Color? color}) => TextStyle(
         fontFamily: 'Inter',
         fontSize: 12,
         fontWeight: FontWeight.w600,
         letterSpacing: 1,
-        color: color,
+        color: color ?? AppColors.muted,
       );
 
-  static ThemeData light() {
+  /// Builds the theme for the current [AppColors.isDark] setting.
+  static ThemeData build() {
+    final dark = AppColors.isDark;
     final base = ThemeData(
       useMaterial3: true,
+      brightness: dark ? Brightness.dark : Brightness.light,
       fontFamily: 'Inter',
       colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.accent,
+        seedColor: AppColors.accentBright,
+        brightness: dark ? Brightness.dark : Brightness.light,
         primary: AppColors.accent,
+        onPrimary: AppColors.onAccent,
         surface: AppColors.surface,
         onSurface: AppColors.ink,
       ),
@@ -120,16 +154,17 @@ class AppTheme {
         centerTitle: false,
         titleTextStyle: display(size: 20, weight: FontWeight.w500),
       ),
-      dividerTheme: const DividerThemeData(color: AppColors.line, thickness: 1, space: 1),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+      dividerTheme: DividerThemeData(color: AppColors.line, thickness: 1, space: 1),
+      iconTheme: IconThemeData(color: AppColors.ink),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: AppColors.accent,
-        foregroundColor: Colors.white,
-        shape: StadiumBorder(),
+        foregroundColor: AppColors.onAccent,
+        shape: const StadiumBorder(),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.accent,
-          foregroundColor: Colors.white,
+          foregroundColor: AppColors.onAccent,
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 22),
           shape: const StadiumBorder(),
@@ -139,7 +174,7 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.accent,
-          foregroundColor: Colors.white,
+          foregroundColor: AppColors.onAccent,
           elevation: 0,
           minimumSize: const Size(0, 48),
           shape: const StadiumBorder(),
@@ -151,7 +186,7 @@ class AppTheme {
           backgroundColor: AppColors.surface,
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 22),
-          side: const BorderSide(color: AppColors.lineStrong),
+          side: BorderSide(color: AppColors.lineStrong),
           shape: const StadiumBorder(),
           textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w500),
         ),
@@ -162,45 +197,64 @@ class AppTheme {
           textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(foregroundColor: AppColors.ink),
+      ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? Colors.white : AppColors.muted,
+          (s) => s.contains(WidgetState.selected) ? AppColors.onAccent : AppColors.muted,
         ),
         trackColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.selected) ? AppColors.accent : AppColors.stone,
         ),
+        trackOutlineColor: WidgetStateProperty.all(AppColors.lineStrong),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.selected) ? AppColors.accent : null,
         ),
+        checkColor: WidgetStateProperty.all(AppColors.onAccent),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
       ),
-      drawerTheme: const DrawerThemeData(backgroundColor: AppColors.surface),
+      listTileTheme: ListTileThemeData(textColor: AppColors.ink, iconColor: AppColors.muted),
+      drawerTheme: DrawerThemeData(backgroundColor: AppColors.surface),
+      dialogTheme: DialogThemeData(backgroundColor: AppColors.surface),
+      popupMenuTheme: PopupMenuThemeData(color: AppColors.surface),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: AppColors.accent,
+        selectionColor: AppColors.accentBright.withValues(alpha: 0.3),
+        selectionHandleColor: AppColors.accent,
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surface,
-        hintStyle: const TextStyle(fontFamily: 'Inter', color: AppColors.muted, fontSize: 15),
+        hintStyle: TextStyle(fontFamily: 'Inter', color: AppColors.muted, fontSize: 15),
+        labelStyle: TextStyle(color: AppColors.muted),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.lineStrong),
+          borderSide: BorderSide(color: AppColors.lineStrong),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.lineStrong),
+          borderSide: BorderSide(color: AppColors.lineStrong),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.accent, width: 1.5),
+          borderSide: BorderSide(color: AppColors.accent, width: 1.5),
         ),
       ),
-      snackBarTheme: const SnackBarThemeData(
-        backgroundColor: AppColors.ink,
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: AppColors.night,
+        contentTextStyle: const TextStyle(color: AppColors.onNight),
+        actionTextColor: AppColors.accentBright,
         behavior: SnackBarBehavior.floating,
       ),
     );
   }
+
+  /// Kept for older code; same as [build].
+  static ThemeData light() => build();
 }
 
 /// True when the user asked the OS to reduce motion.

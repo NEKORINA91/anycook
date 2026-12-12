@@ -67,7 +67,7 @@ class RecipeCard extends StatelessWidget {
                   '${recipe.timeMinutes} min · $appliance · ${recipe.creatorName}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                  style: TextStyle(fontSize: 13, color: AppColors.muted),
                 ),
               ],
             ),

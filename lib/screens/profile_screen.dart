@@ -7,6 +7,7 @@ import 'package:anycook/screens/login_screen.dart';
 import 'package:anycook/theme/app_theme.dart';
 import 'package:anycook/widgets/recipe_card.dart';
 import 'package:anycook/widgets/ui.dart';
+import 'package:anycook/theme/theme_reveal.dart';
 
 /// Profile + settings in one page: rank progress, rank ladder, your recipes,
 /// measurement units, hide-unmakeable toggle, bio/location, password, log out.
@@ -46,7 +47,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _toLogin({bool logOut = false}) {
     if (logOut) context.read<AppState>().logout();
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      MaterialPageRoute(builder: (_) => LoginScreen()),
       (route) => false,
     );
   }
@@ -72,7 +73,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final hero = ClipRRect(
       borderRadius: BorderRadius.circular(28),
       child: GlowBackground(
-        base: const Color(0xFFFBF5EE),
+        base: AppColors.heroBase,
         child: Padding(
           padding: EdgeInsets.all(wide ? 32 : 22),
           child: SplitLayout(
@@ -96,7 +97,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          Tag(label: s.isLoggedIn ? rank.displayName : 'Guest', bg: AppColors.ink, ink: Colors.white, fontSize: 13),
+                          Tag(label: s.isLoggedIn ? rank.displayName : 'Guest', bg: AppColors.ink, ink: AppColors.onInk, fontSize: 13),
                           if (s.location.isNotEmpty)
                             Tag(label: s.location, bg: AppColors.surface, ink: AppColors.ink, fontSize: 13),
                         ],
@@ -122,7 +123,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             Text(
                               nextRank == null ? 'Top rank reached' : 'Next: ${nextRank.displayName}',
-                              style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                              style: TextStyle(fontSize: 13, color: AppColors.muted),
                             ),
                           ],
                         ),
@@ -137,7 +138,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                         const SizedBox(height: 10),
-                        const Text('Earn 50 points for every recipe you share.',
+                        Text('Earn 50 points for every recipe you share.',
                             style: TextStyle(fontSize: 13, color: AppColors.muted)),
                       ],
                     ),
@@ -202,9 +203,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 height: 220,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: const Color(0xFFD6CEC5), width: 1.5),
+                  border: Border.all(color: AppColors.dash, width: 1.5),
                 ),
-                child: const Column(
+                child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.add_rounded, color: AppColors.accent, size: 30),
@@ -221,14 +222,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
 
     // ── Settings ─────────────────────────────────────────────────────────────
-    Widget row(String label, {Widget? trailing, VoidCallback? onTap, Color color = AppColors.ink}) => InkWell(
+    Widget row(String label, {Widget? trailing, VoidCallback? onTap, Color? color}) => InkWell(
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Row(
               children: [
-                Expanded(child: Text(label, style: TextStyle(fontSize: 15, color: color))),
-                trailing ?? Icon(Icons.chevron_right_rounded, color: color == AppColors.ink ? AppColors.muted : color),
+                Expanded(child: Text(label, style: TextStyle(fontSize: 15, color: color ?? AppColors.ink))),
+                trailing ?? Icon(Icons.chevron_right_rounded, color: color ?? AppColors.muted),
               ],
             ),
           ),
@@ -255,7 +256,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
               trailing: Switch(value: s.hideUnmakeableRecipes, onChanged: s.setHideUnmakeableRecipes),
             ),
             const Divider(),
+            row(
+              s.darkMode ? 'Night mode' : 'Day mode',
+              trailing: ThemeToggleButton(dark: s.darkMode, onToggle: s.toggleDarkMode, size: 36),
+            ),
+            Divider(),
             row('My kitchen and pantry', onTap: () => goToTab(context, NavTab.kitchen)),
+            Divider(),
+            row(
+              s.shoppingList.isEmpty
+                  ? 'Shopping list'
+                  : 'Shopping list (${s.shoppingList.where((i) => !i.done).length})',
+              onTap: () => goToTab(context, NavTab.shopping),
+            ),
             if (s.isLoggedIn) ...[
               const Divider(),
               const SizedBox(height: 14),
@@ -275,7 +288,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 6),
               row('Change password', onTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const ChangePasswordScreen()),
+                    MaterialPageRoute(builder: (_) => ChangePasswordScreen()),
                   )),
               const Divider(),
               row('Log out', color: AppColors.redInk, onTap: () => _toLogin(logOut: true)),
@@ -299,7 +312,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 24),
             ladder,
             SizedBox(height: wide ? 40 : 28),
-            SplitLayout(firstFlex: 2, secondFlex: 1, gap: 28, first: myRecipes, second: settings),
+            SplitLayout(
+              firstFlex: 2,
+              secondFlex: 1,
+              gap: 28,
+              first: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  myRecipes,
+                  SizedBox(height: wide ? 40 : 28),
+                  Row(
+                    children: [
+                      Expanded(child: Text('Saved recipes', style: AppTheme.display(size: 28))),
+                      Icon(Icons.favorite_rounded, color: AppColors.redInk, size: 20),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  if (s.savedRecipes.isEmpty)
+                    SectionCard(
+                      child: Text('Tap the heart on any recipe to keep it here.',
+                          style: TextStyle(color: AppColors.muted)),
+                    )
+                  else
+                    AutoGrid(
+                      minItemWidth: wide ? 220 : 160,
+                      gap: 16,
+                      children: [for (final r in s.savedRecipes) RecipeCard(recipe: r, imageHeight: 140)],
+                    ),
+                ],
+              ),
+              second: settings,
+            ),
           ]),
         ),
       ),
@@ -317,7 +360,7 @@ class _RankTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = current ? Colors.white : AppColors.ink;
+    final fg = current ? AppColors.onAccent : AppColors.ink;
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -331,9 +374,9 @@ class _RankTile extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(points, style: TextStyle(fontSize: 12, color: current ? Colors.white : AppColors.muted)),
+                child: Text(points, style: TextStyle(fontSize: 12, color: current ? AppColors.onAccent : AppColors.muted)),
               ),
-              if (done) const Icon(Icons.check_circle_rounded, size: 16, color: AppColors.greenInk),
+              if (done) Icon(Icons.check_circle_rounded, size: 16, color: AppColors.greenInk),
             ],
           ),
           const SizedBox(height: 6),

@@ -167,7 +167,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         Text(
           '${results.length} ${results.length == 1 ? 'recipe' : 'recipes'}'
           '${hiddenCount > 0 ? ' · $hiddenCount hidden' : ''}',
-          style: const TextStyle(fontSize: 14, color: AppColors.muted),
+          style: TextStyle(fontSize: 14, color: AppColors.muted),
         ),
         if (!wide && _filtersOpen) ...[const SizedBox(height: 16), filters],
         const SizedBox(height: 20),
@@ -175,11 +175,11 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           SectionCard(
             child: Column(
               children: [
-                const Icon(Icons.search_off_rounded, size: 40, color: AppColors.muted),
+                Icon(Icons.search_off_rounded, size: 40, color: AppColors.muted),
                 const SizedBox(height: 10),
                 Text('No recipes found', style: AppTheme.display(size: 22)),
                 const SizedBox(height: 6),
-                const Text('Try another word, or loosen the filters.',
+                Text('Try another word, or loosen the filters.',
                     textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
               ],
             ),
@@ -196,7 +196,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFD6CEC5)),
+              border: Border.all(color: AppColors.dash),
             ),
             child: Wrap(
               alignment: WrapAlignment.spaceBetween,
@@ -207,7 +207,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                 Text(
                   '$hiddenCount ${hiddenCount == 1 ? 'recipe is' : 'recipes are'} hidden because '
                   '${hiddenCount == 1 ? 'it needs' : 'they need'}: ${missingAppliances.join(', ').toLowerCase()}.',
-                  style: const TextStyle(fontSize: 14, color: AppColors.muted),
+                  style: TextStyle(fontSize: 14, color: AppColors.muted),
                 ),
                 TextButton(
                   onPressed: () => goToTab(context, NavTab.kitchen),
@@ -234,7 +234,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
               onSubmitted: (v) => context.read<AppState>().addSearchTerm(v),
               decoration: InputDecoration(
                 hintText: 'Search recipes or ingredients',
-                prefixIcon: const Icon(Icons.search_rounded, color: AppColors.muted),
+                prefixIcon: Icon(Icons.search_rounded, color: AppColors.muted),
                 suffixIcon: _query.text.isEmpty
                     ? null
                     : IconButton(
@@ -242,9 +242,9 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                         icon: const Icon(Icons.close_rounded),
                         onPressed: () => setState(_query.clear),
                       ),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: const BorderSide(color: AppColors.lineStrong)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: const BorderSide(color: AppColors.lineStrong)),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: const BorderSide(color: AppColors.accent, width: 1.5)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide(color: AppColors.lineStrong)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide(color: AppColors.lineStrong)),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide(color: AppColors.accent, width: 1.5)),
               ),
             ),
             const SizedBox(height: 28),
@@ -322,11 +322,11 @@ class _FiltersPanel extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            const Eyebrow('My appliances'),
+            Eyebrow('My appliances'),
             const SizedBox(height: 8),
             Text(
               appliances.isEmpty ? 'None set yet' : appliances.join(', '),
-              style: const TextStyle(fontSize: 14, color: AppColors.muted),
+              style: TextStyle(fontSize: 14, color: AppColors.muted),
             ),
             SwitchListTile(
               value: hideUnmakeable,
@@ -341,7 +341,7 @@ class _FiltersPanel extends StatelessWidget {
               child: const Text('Edit my kitchen'),
             ),
             const SizedBox(height: 18),
-            const Eyebrow('Time'),
+            Eyebrow('Time'),
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
@@ -353,17 +353,17 @@ class _FiltersPanel extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 22),
-            const Eyebrow('Pantry match'),
+            Eyebrow('Pantry match'),
             const SizedBox(height: 4),
             if (!pantryReady)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 6),
                 child: Text('Add your pantry in My kitchen to filter by what you have.',
                     style: TextStyle(fontSize: 13, color: AppColors.muted)),
               )
             else ...[
               _check('All ingredients', green, onGreen, AppColors.greenInk),
-              _check('Missing 1–2', amber, onAmber, const Color(0xFFB45309)),
+              _check('Missing 1–2', amber, onAmber, AppColors.amberDot),
               _check('Missing 3 or more', red, onRed, AppColors.redInk),
             ],
           ],

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:anycook/models/recipe.dart';
 import 'package:anycook/state/app_state.dart';
 import 'package:anycook/theme/app_theme.dart';
 import 'package:anycook/widgets/ui.dart';
+import 'package:anycook/screens/cooking_mode_screen.dart';
+import 'package:anycook/screens/shopping_list_screen.dart';
 
 class RecipeDetailScreen extends StatefulWidget {
   final Recipe recipe;
@@ -16,8 +19,56 @@ class RecipeDetailScreen extends StatefulWidget {
 
 class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   int _currentPhoto = 0;
-  bool _liked = false;
   final _methodKey = GlobalKey();
+  final _comment = TextEditingController();
+
+  @override
+  void dispose() {
+    _comment.dispose();
+    super.dispose();
+  }
+
+  void _share(Recipe r) {
+    final lines = <String>[
+      '🍳 ${r.name} — ${r.timeMinutes} min'
+          '${r.requiredAppliances.isEmpty ? '' : ' · ${r.requiredAppliances.join(', ')}'}',
+      '',
+      'Ingredients:',
+      if (r.ingredientDetails.isNotEmpty)
+        for (final i in r.ingredientDetails) '• ${i.amount % 1 == 0 ? i.amount.toInt() : i.amount} ${i.unit} ${i.name}'
+      else
+        for (final n in r.requiredIngredients) '• $n',
+      if (r.steps.isNotEmpty) ...['', 'Steps:', for (var k = 0; k < r.steps.length; k++) '${k + 1}. ${r.steps[k].title}'],
+      '',
+      'Found on AnyCook — recipes that fit your kitchen.',
+    ];
+    Clipboard.setData(ClipboardData(text: lines.join('\n')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Recipe copied. Paste it into any chat or note.')),
+    );
+  }
+
+  void _addMissing(AppState s, Recipe r, List<String> missing) {
+    final added = s.addToShoppingList(missing, fromRecipe: r.name);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(added == 0
+            ? 'Those are already on your shopping list'
+            : 'Added $added ${added == 1 ? 'item' : 'items'} to your shopping list'),
+        action: SnackBarAction(
+          label: 'View list',
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ShoppingListScreen())),
+        ),
+      ),
+    );
+  }
+
+  void _postComment(AppState s, Recipe r) {
+    if (_comment.text.trim().isEmpty) return;
+    s.addComment(r, _comment.text);
+    _comment.clear();
+    FocusScope.of(context).unfocus();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,6 +77,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     final wide = isWide(context);
     final pantry = s.pantryIngredients;
     final missing = missingFor(recipe, pantry);
+    final comments = s.commentsFor(recipe);
     final missingAppliances = s.appliances.isEmpty
         ? <String>[]
         : recipe.requiredAppliances.where((a) => !s.appliances.contains(a)).toList();
@@ -102,7 +154,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(recipe.creatorName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                Text(rank.displayName, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                Text(rank.displayName, style: TextStyle(fontSize: 13, color: AppColors.muted)),
               ],
             ),
           ],
@@ -133,24 +185,22 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           runSpacing: 10,
           children: [
             FilledButton(
-              onPressed: () {
-                final ctx = _methodKey.currentContext;
-                if (ctx != null) {
-                  Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 500), curve: Curves.easeInOutCubic);
-                }
-              },
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => CookingModeScreen(recipe: recipe)),
+              ),
               child: const Text('Start cooking'),
             ),
             _RoundIconButton(
-              tooltip: _liked ? 'Unlike' : 'Like',
-              icon: _liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-              color: _liked ? AppColors.redInk : AppColors.ink,
-              onTap: () => setState(() => _liked = !_liked),
+              tooltip: s.isSaved(recipe) ? 'Remove from saved' : 'Save recipe',
+              icon: s.isSaved(recipe) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+              color: s.isSaved(recipe) ? AppColors.redInk : AppColors.ink,
+              onTap: () => s.toggleSaved(recipe),
             ),
             _RoundIconButton(
               tooltip: 'Share',
               icon: Icons.ios_share_rounded,
-              onTap: () => showSoon(context, 'Sharing'),
+              onTap: () => _share(recipe),
             ),
           ],
         ),
@@ -198,7 +248,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           if (pantry.isNotEmpty && missing.isNotEmpty) ...[
             const SizedBox(height: 14),
             OutlinedButton(
-              onPressed: () => showSoon(context, 'The shopping list'),
+              onPressed: () => _addMissing(s, recipe, missing),
               style: OutlinedButton.styleFrom(
                 backgroundColor: AppColors.accentSoft,
                 foregroundColor: AppColors.accentInk,
@@ -226,7 +276,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
         Text('Method', style: AppTheme.display(size: 26)),
         const SizedBox(height: 8),
         if (recipe.steps.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
             child: Text('No steps added yet.', style: TextStyle(color: AppColors.muted)),
           )
@@ -234,7 +284,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           for (var i = 0; i < recipe.steps.length; i++)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 20),
-              decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -253,7 +303,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                         if (recipe.steps[i].description.isNotEmpty) ...[
                           const SizedBox(height: 6),
                           Text(recipe.steps[i].description,
-                              style: const TextStyle(fontSize: 15, height: 1.6, color: AppColors.muted)),
+                              style: TextStyle(fontSize: 15, height: 1.6, color: AppColors.muted)),
                         ],
                       ],
                     ),
@@ -264,21 +314,65 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
         const SizedBox(height: 20),
         SectionCard(
           color: AppColors.stone,
-          borderColor: null,
+          border: false,
           padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Comments', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              Text(
+                comments.isEmpty ? 'Comments' : 'Comments (${comments.length})',
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 6),
-              Text('No comments yet. Cooked it? Tell ${recipe.creatorName} how it went.',
-                  style: const TextStyle(fontSize: 14, color: AppColors.muted)),
+              if (comments.isEmpty)
+                Text('No comments yet. Cooked it? Tell ${recipe.creatorName} how it went.',
+                    style: TextStyle(fontSize: 14, color: AppColors.muted))
+              else
+                for (final c in comments)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Avatar(name: c.author, size: 34),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${c.author} · ${_ago(c.time)}',
+                                style: TextStyle(fontSize: 12, color: AppColors.muted),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(c.text, style: const TextStyle(fontSize: 15, height: 1.45)),
+                            ],
+                          ),
+                        ),
+                        if (c.author == s.username)
+                          IconButton(
+                            tooltip: 'Delete comment',
+                            icon: Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.muted),
+                            onPressed: () => s.deleteComment(recipe, c),
+                          ),
+                      ],
+                    ),
+                  ),
               const SizedBox(height: 12),
-              // Backend needed: real comments need accounts + a comments table.
-              const TextField(
-                minLines: 3,
+              // Backend needed: comments are stored on this device until there's a server.
+              TextField(
+                controller: _comment,
+                minLines: 2,
                 maxLines: 6,
-                decoration: InputDecoration(hintText: 'Mine came out fluffy, I swapped butter for oil'),
+                decoration: const InputDecoration(hintText: 'Mine came out fluffy, I swapped butter for oil'),
+              ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton(
+                  onPressed: () => _postComment(s, recipe),
+                  child: const Text('Post comment'),
+                ),
               ),
             ],
           ),
@@ -311,6 +405,15 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     );
   }
 
+  static String _ago(DateTime t) {
+    final d = DateTime.now().difference(t);
+    if (d.inMinutes < 1) return 'just now';
+    if (d.inHours < 1) return '${d.inMinutes} min ago';
+    if (d.inDays < 1) return '${d.inHours} h ago';
+    if (d.inDays < 30) return '${d.inDays} d ago';
+    return '${t.day}/${t.month}/${t.year}';
+  }
+
   static String _capitalise(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 }
 
@@ -331,7 +434,7 @@ class _StatTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+          Text(label, style: TextStyle(fontSize: 12, color: AppColors.muted)),
           const SizedBox(height: 4),
           Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.display(size: 20)),
         ],
@@ -352,24 +455,24 @@ class _IngredientRow extends StatelessWidget {
     final h = have;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFF1ECE6)))),
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
       child: Row(
         children: [
           Container(
             width: 22,
             height: 22,
             decoration: BoxDecoration(
-              color: h == null ? AppColors.stone : (h ? AppColors.greenInk : const Color(0xFFB45309)),
+              color: h == null ? AppColors.stone : (h ? AppColors.greenInk : AppColors.amberDot),
               shape: BoxShape.circle,
             ),
             child: h == null
                 ? null
-                : Icon(h ? Icons.check_rounded : Icons.add_rounded, size: 14, color: Colors.white,
+                : Icon(h ? Icons.check_rounded : Icons.add_rounded, size: 14, color: AppColors.surface,
                     semanticLabel: h ? 'You have this' : 'Missing'),
           ),
           const SizedBox(width: 12),
           Expanded(child: Text(name, style: const TextStyle(fontSize: 15))),
-          Text(amount, style: const TextStyle(fontSize: 14, color: AppColors.muted)),
+          Text(amount, style: TextStyle(fontSize: 14, color: AppColors.muted)),
         ],
       ),
     );
@@ -379,21 +482,21 @@ class _IngredientRow extends StatelessWidget {
 class _RoundIconButton extends StatelessWidget {
   final String tooltip;
   final IconData icon;
-  final Color color;
+  final Color? color;
   final VoidCallback onTap;
 
-  const _RoundIconButton({required this.tooltip, required this.icon, required this.onTap, this.color = AppColors.ink});
+  const _RoundIconButton({required this.tooltip, required this.icon, required this.onTap, this.color});
 
   @override
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: tooltip,
       onPressed: onTap,
-      icon: Icon(icon, color: color, size: 20),
+      icon: Icon(icon, color: color ?? AppColors.ink, size: 20),
       style: IconButton.styleFrom(
         fixedSize: const Size(48, 48),
         backgroundColor: AppColors.surface,
-        side: const BorderSide(color: AppColors.lineStrong),
+        side: BorderSide(color: AppColors.lineStrong),
       ),
     );
   }

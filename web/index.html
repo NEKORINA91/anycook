@@ -41,6 +41,18 @@
       transition: opacity 350ms ease;
     }
     #splash.hide { opacity: 0; pointer-events: none; }
+    /* Night mode (chosen in the app; remembered on this device) */
+    html.dark, html.dark body { background: #121010; }
+    html.dark #splash {
+      background:
+        radial-gradient(30rem 22rem at 78% 25%, #2A2140 0%, rgba(42,33,64,0) 70%),
+        radial-gradient(28rem 22rem at 15% 75%, #3A2418 0%, rgba(58,36,24,0) 70%),
+        #121010;
+      color: #F4EFE9;
+    }
+    html.dark #splash .hint { color: #A89F97; }
+    html.dark #splash .pan-path { fill: #3A332F; }
+    html.dark #splash .steam { stroke: #4A423D; }
     #splash .logo { display: flex; align-items: center; gap: 12px; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
     #splash .mark {
       width: 44px; height: 44px; border-radius: 14px; background: #C2410C;
@@ -81,6 +93,16 @@
   </style>
 </head>
 <body>
+  <script>
+    // Match the loading screen to the day/night choice saved by the app.
+    try {
+      var saved = localStorage.getItem('flutter.anycook_state_v1');
+      if (saved) {
+        var state = JSON.parse(JSON.parse(saved));
+        if (state && state.darkMode) document.documentElement.classList.add('dark');
+      }
+    } catch (e) { /* first visit or unreadable: stay in day mode */ }
+  </script>
   <div id="splash" role="status" aria-live="polite">
     <div class="logo">
       <span class="mark" aria-hidden="true">
@@ -100,7 +122,7 @@
         <circle class="food f2" cx="60" cy="58" r="4.5" fill="#7DB46C"/>
         <rect class="food f3" x="68" y="54" width="10" height="7" rx="3.5" fill="#F26B1D"/>
         <!-- pan -->
-        <path d="M26 62h64a4 4 0 0 1-4 5c-10 9-46 9-56 0a4 4 0 0 1-4-5z" fill="#1C1917"/>
+        <path class="pan-path" d="M26 62h64a4 4 0 0 1-4 5c-10 9-46 9-56 0a4 4 0 0 1-4-5z" fill="#1C1917"/>
         <rect x="88" y="60" width="34" height="6" rx="3" fill="#C2410C"/>
       </g>
     </svg>

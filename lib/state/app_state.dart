@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:anycook/models/recipe.dart';
 import 'package:anycook/data/sample_recipes.dart';
 
@@ -108,6 +112,7 @@ class AppState extends ChangeNotifier {
 
   /// Existing login — now also stores username.
   void logIn({String username = 'User'}) {
+    _hasEntered = true;
     isLoggedIn = true;
     _username = username;
     notifyListeners();
@@ -115,6 +120,7 @@ class AppState extends ChangeNotifier {
 
   /// Existing guest/skip — unchanged semantics.
   void skipLogin() {
+    _hasEntered = true;
     isLoggedIn = false;
     _username = 'Guest';
     notifyListeners();
@@ -122,6 +128,7 @@ class AppState extends ChangeNotifier {
 
   /// Login with credentials (local-only mock — no real auth).
   void loginWithUsername(String username, String password) {
+    _hasEntered = true;
     // ⚠️  LOCAL-ONLY MOCK — see password field note above.
     _username = username;
     _password = password;
@@ -132,6 +139,7 @@ class AppState extends ChangeNotifier {
 
   /// Sign-up (local-only mock).
   void signup(String username, String password, String email) {
+    _hasEntered = true;
     _username = username;
     _password = password; // ⚠️  LOCAL-ONLY MOCK
     _email = email;
@@ -144,7 +152,9 @@ class AppState extends ChangeNotifier {
   /// Returns true if old password matched and was changed, false otherwise.
   bool changePassword(String oldPassword, String newPassword) {
     // ⚠️  LOCAL-ONLY MOCK — real implementation needs server-side hashing.
-    if (oldPassword != _password) return false;
+    // Passwords are never saved to the device, so after a restart there is
+    // nothing to compare against: accept the change in that case.
+    if (_password.isNotEmpty && oldPassword != _password) return false;
     _password = newPassword;
     // Backend needed: update password hash on server
     notifyListeners();
@@ -167,6 +177,11 @@ class AppState extends ChangeNotifier {
     _bio = '';
     _location = '';
     _profilePhotoUrl = null;
+    _hasEntered = false;
+    _shoppingList.clear();
+    _savedRecipes.clear();
+    _draft = null;
+    // Comments and the day/night choice are kept: they belong to the device.
     notifyListeners();
   }
 
@@ -175,4 +190,267 @@ class AppState extends ChangeNotifier {
     appliances = selected;
     notifyListeners();
   }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // Day / night mode
+  // ════════════════════════════════════════════════════════════════════════
+  bool _darkMode = false;
+  bool get darkMode => _darkMode;
+  void toggleDarkMode() {
+    _darkMode = !_darkMode;
+    notifyListeners();
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // Has the user got past the login screen (signed in or chose guest)?
+  // Used to skip the login screen on the next visit.
+  // ════════════════════════════════════════════════════════════════════════
+  bool _hasEntered = false;
+  bool get hasEntered => _hasEntered;
+  void markEntered() {
+    if (_hasEntered) return;
+    _hasEntered = true;
+    notifyListeners();
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // Shopping list
+  // ════════════════════════════════════════════════════════════════════════
+  final List<ShoppingItem> _shoppingList = [];
+  List<ShoppingItem> get shoppingList => List.unmodifiable(_shoppingList);
+
+  /// Adds items that aren't already on the list. Returns how many were added.
+  int addToShoppingList(List<String> names, {String? fromRecipe}) {
+    var added = 0;
+    for (final raw in names) {
+      final name = raw.trim();
+      if (name.isEmpty) continue;
+      final exists = _shoppingList.any((i) => i.name.toLowerCase() == name.toLowerCase() && !i.done);
+      if (exists) continue;
+      _shoppingList.add(ShoppingItem(name: _capitalise(name), fromRecipe: fromRecipe));
+      added++;
+    }
+    if (added > 0) notifyListeners();
+    return added;
+  }
+
+  void toggleShoppingItem(ShoppingItem item) {
+    item.done = !item.done;
+    notifyListeners();
+  }
+
+  void removeShoppingItem(ShoppingItem item) {
+    _shoppingList.remove(item);
+    notifyListeners();
+  }
+
+  /// Moves everything ticked off into the pantry and removes it from the list.
+  int moveDoneToPantry() {
+    final done = _shoppingList.where((i) => i.done).toList();
+    for (final item in done) {
+      if (!pantryIngredients.any((p) => p.toLowerCase() == item.name.toLowerCase())) {
+        pantryIngredients.add(item.name);
+      }
+      _shoppingList.remove(item);
+    }
+    if (done.isNotEmpty) notifyListeners();
+    return done.length;
+  }
+
+  void clearShoppingList() {
+    _shoppingList.clear();
+    notifyListeners();
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // Saved recipes (the heart button) — stored by recipe name
+  // ════════════════════════════════════════════════════════════════════════
+  final Set<String> _savedRecipes = {};
+  bool isSaved(Recipe r) => _savedRecipes.contains(r.name);
+  List<Recipe> get savedRecipes => allRecipes.where((r) => _savedRecipes.contains(r.name)).toList();
+  void toggleSaved(Recipe r) {
+    if (!_savedRecipes.remove(r.name)) _savedRecipes.add(r.name);
+    notifyListeners();
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // Upload draft (one at a time)
+  // ════════════════════════════════════════════════════════════════════════
+  Map<String, dynamic>? _draft;
+  Map<String, dynamic>? get draft => _draft;
+  void saveDraft(Map<String, dynamic> data) {
+    _draft = data;
+    notifyListeners();
+  }
+
+  void clearDraft() {
+    if (_draft == null) return;
+    _draft = null;
+    notifyListeners();
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // Comments — kept on this device until there's a backend
+  // ════════════════════════════════════════════════════════════════════════
+  final Map<String, List<RecipeComment>> _comments = {};
+  List<RecipeComment> commentsFor(Recipe r) => List.unmodifiable(_comments[r.name] ?? const []);
+  void addComment(Recipe r, String text) {
+    final t = text.trim();
+    if (t.isEmpty) return;
+    (_comments[r.name] ??= []).add(RecipeComment(author: _username, text: t, time: DateTime.now()));
+    // Backend needed: post the comment to the server
+    notifyListeners();
+  }
+
+  void deleteComment(Recipe r, RecipeComment c) {
+    _comments[r.name]?.remove(c);
+    notifyListeners();
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // Saving to the device
+  //
+  // Every change calls notifyListeners(), so we save shortly after each one
+  // (batched, so typing in a field doesn't write on every key press).
+  // Passwords are deliberately NOT saved.
+  // ════════════════════════════════════════════════════════════════════════
+  static const _storageKey = 'anycook_state_v1';
+  Timer? _saveTimer;
+  bool _loading = false;
+
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    if (_loading) return;
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 400), _save);
+  }
+
+  @override
+  void dispose() {
+    _saveTimer?.cancel();
+    super.dispose();
+  }
+
+  Map<String, dynamic> _toJson() => {
+        'isLoggedIn': isLoggedIn,
+        'hasEntered': _hasEntered,
+        'username': _username,
+        'email': _email,
+        'appliances': appliances,
+        'pantry': pantryIngredients,
+        'userRecipes': _userRecipes.map((r) => r.toJson()).toList(),
+        'measurementUnit': _measurementUnit.name,
+        'hideUnmakeable': _hideUnmakeableRecipes,
+        'searchHistory': _searchHistory,
+        'chefScore': _chefScore,
+        'bio': _bio,
+        'location': _location,
+        'profilePhotoUrl': _profilePhotoUrl,
+        'darkMode': _darkMode,
+        'shoppingList': _shoppingList.map((i) => i.toJson()).toList(),
+        'savedRecipes': _savedRecipes.toList(),
+        'draft': _draft,
+        'comments': _comments.map((k, v) => MapEntry(k, v.map((c) => c.toJson()).toList())),
+      };
+
+  Future<void> _save() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_storageKey, jsonEncode(_toJson()));
+    } catch (e) {
+      debugPrint('AnyCook: could not save state: $e');
+    }
+  }
+
+  /// Loads what was saved last time. Call once at startup, before runApp.
+  Future<void> load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_storageKey);
+      if (raw == null) return;
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      _loading = true;
+
+      List<String> strings(Object? v) => (v as List?)?.map((e) => e.toString()).toList() ?? <String>[];
+      List<Map<String, dynamic>> maps(Object? v) =>
+          (v as List?)?.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList() ?? [];
+
+      isLoggedIn = j['isLoggedIn'] as bool? ?? false;
+      _hasEntered = j['hasEntered'] as bool? ?? false;
+      _username = j['username'] as String? ?? 'Guest';
+      _email = j['email'] as String? ?? '';
+      appliances = strings(j['appliances']);
+      pantryIngredients = strings(j['pantry']);
+      _userRecipes
+        ..clear()
+        ..addAll(maps(j['userRecipes']).map(recipeFromJson));
+      _measurementUnit = MeasurementUnit.values.firstWhere(
+        (u) => u.name == j['measurementUnit'],
+        orElse: () => MeasurementUnit.metric,
+      );
+      _hideUnmakeableRecipes = j['hideUnmakeable'] as bool? ?? false;
+      _searchHistory
+        ..clear()
+        ..addAll(strings(j['searchHistory']));
+      _chefScore = (j['chefScore'] as num?)?.toInt() ?? 0;
+      _bio = j['bio'] as String? ?? '';
+      _location = j['location'] as String? ?? '';
+      _profilePhotoUrl = j['profilePhotoUrl'] as String?;
+      _darkMode = j['darkMode'] as bool? ?? false;
+      _shoppingList
+        ..clear()
+        ..addAll(maps(j['shoppingList']).map(ShoppingItem.fromJson));
+      _savedRecipes
+        ..clear()
+        ..addAll(strings(j['savedRecipes']));
+      final d = j['draft'];
+      _draft = d is Map ? Map<String, dynamic>.from(d) : null;
+      _comments.clear();
+      final c = j['comments'];
+      if (c is Map) {
+        c.forEach((key, value) {
+          _comments[key.toString()] = maps(value).map(RecipeComment.fromJson).toList();
+        });
+      }
+    } catch (e) {
+      debugPrint('AnyCook: saved data could not be read, starting fresh: $e');
+    } finally {
+      _loading = false;
+    }
+  }
+
+  static String _capitalise(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+}
+
+class ShoppingItem {
+  final String name;
+  final String? fromRecipe;
+  bool done;
+
+  ShoppingItem({required this.name, this.fromRecipe, this.done = false});
+
+  Map<String, dynamic> toJson() => {'name': name, 'fromRecipe': fromRecipe, 'done': done};
+
+  static ShoppingItem fromJson(Map<String, dynamic> j) => ShoppingItem(
+        name: j['name'] as String? ?? '',
+        fromRecipe: j['fromRecipe'] as String?,
+        done: j['done'] as bool? ?? false,
+      );
+}
+
+class RecipeComment {
+  final String author;
+  final String text;
+  final DateTime time;
+
+  const RecipeComment({required this.author, required this.text, required this.time});
+
+  Map<String, dynamic> toJson() => {'author': author, 'text': text, 'time': time.toIso8601String()};
+
+  static RecipeComment fromJson(Map<String, dynamic> j) => RecipeComment(
+        author: j['author'] as String? ?? 'Someone',
+        text: j['text'] as String? ?? '',
+        time: DateTime.tryParse(j['time'] as String? ?? '') ?? DateTime.now(),
+      );
 }

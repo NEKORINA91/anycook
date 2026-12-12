@@ -8,6 +8,8 @@ import 'package:anycook/screens/login_screen.dart';
 import 'package:anycook/screens/profile_screen.dart';
 import 'package:anycook/screens/recipe_upload_screen.dart';
 import 'package:anycook/screens/search_results_screen.dart';
+import 'package:anycook/screens/shopping_list_screen.dart';
+import 'package:anycook/theme/theme_reveal.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Responsive helpers
@@ -15,6 +17,11 @@ import 'package:anycook/screens/search_results_screen.dart';
 
 /// Width at which we switch from the phone layout to the desktop layout.
 const double kWideBreakpoint = 900;
+
+/// Call at the top of a screen's build() so it repaints when day/night
+/// mode changes (screens that already watch AppState don't need it).
+bool watchDarkMode(BuildContext context) =>
+    context.select<AppState, bool>((s) => s.darkMode);
 
 bool isWide(BuildContext context) =>
     MediaQuery.sizeOf(context).width >= kWideBreakpoint;
@@ -120,19 +127,19 @@ class AutoGrid extends StatelessWidget {
 
 class GlowBackground extends StatelessWidget {
   final Widget child;
-  final Color base;
+  final Color? base;
 
-  const GlowBackground({super.key, required this.child, this.base = Colors.transparent});
+  const GlowBackground({super.key, required this.child, this.base});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: base,
+      color: base ?? Colors.transparent,
       child: Stack(
         children: [
-          const Positioned.fill(child: _Glow(alignment: Alignment(0.6, -0.5), color: Color(0xFFF3E8FF))),
-          const Positioned.fill(child: _Glow(alignment: Alignment(-0.8, 0.5), color: Color(0xFFFFE4D2))),
-          const Positioned.fill(child: _Glow(alignment: Alignment(0.1, 1.0), color: Color(0xFFE6F4EA))),
+          Positioned.fill(child: _Glow(alignment: const Alignment(0.6, -0.5), color: AppColors.glowLilac)),
+          Positioned.fill(child: _Glow(alignment: const Alignment(-0.8, 0.5), color: AppColors.glowPeach)),
+          Positioned.fill(child: _Glow(alignment: const Alignment(0.1, 1.0), color: AppColors.glowMint)),
           child,
         ],
       ),
@@ -165,7 +172,7 @@ class _Glow extends StatelessWidget {
 // Navigation: top bar on desktop, floating dark bar on phones
 // ─────────────────────────────────────────────────────────────────────────────
 
-enum NavTab { discover, search, upload, kitchen, profile, none }
+enum NavTab { discover, search, upload, kitchen, profile, shopping, none }
 
 /// Go to a main section. Discover is the root route; everything else is
 /// pushed on top of it so the back button always returns home.
@@ -175,13 +182,15 @@ void goToTab(BuildContext context, NavTab tab) {
   Widget? page;
   switch (tab) {
     case NavTab.search:
-      page = const SearchResultsScreen();
+      page = SearchResultsScreen();
     case NavTab.upload:
-      page = const RecipeUploadScreen();
+      page = RecipeUploadScreen();
     case NavTab.kitchen:
-      page = const KitchenSetupScreen();
+      page = KitchenSetupScreen();
     case NavTab.profile:
-      page = const ProfileScreen();
+      page = ProfileScreen();
+    case NavTab.shopping:
+      page = ShoppingListScreen();
     case NavTab.discover:
     case NavTab.none:
       page = null;
@@ -260,7 +269,7 @@ class Logo extends StatelessWidget {
             color: AppColors.accent,
             borderRadius: BorderRadius.circular(size * 0.5),
           ),
-          child: Icon(Icons.soup_kitchen_outlined, color: Colors.white, size: size * 0.95),
+          child: Icon(Icons.soup_kitchen_outlined, color: AppColors.onAccent, size: size * 0.95),
         ),
         SizedBox(width: size * 0.5),
         Text('AnyCook', style: AppTheme.display(size: size, weight: FontWeight.w600)),
@@ -294,7 +303,7 @@ class TopNav extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: pagePadding(context), vertical: 14),
       child: Row(
         children: [
-          Pressable(onTap: () => goToTab(context, NavTab.discover), child: const Logo()),
+          Pressable(onTap: () => goToTab(context, NavTab.discover), child: Logo()),
           if (wide) ...[
             const SizedBox(width: 24),
             link('Discover', NavTab.discover),
@@ -303,6 +312,13 @@ class TopNav extends StatelessWidget {
             link('Upload recipe', NavTab.upload),
           ],
           const Spacer(),
+          ThemeToggleButton(dark: appState.darkMode, onToggle: appState.toggleDarkMode),
+          const SizedBox(width: 8),
+          _ShoppingButton(
+            count: appState.shoppingList.where((i) => !i.done).length,
+            active: current == NavTab.shopping,
+          ),
+          const SizedBox(width: 8),
           if (appState.isLoggedIn)
             Pressable(
               onTap: () => goToTab(context, NavTab.profile),
@@ -311,22 +327,91 @@ class TopNav extends StatelessWidget {
           else if (wide) ...[
             OutlinedButton(
               onPressed: () => Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const LoginScreen()),
+                MaterialPageRoute(builder: (_) => LoginScreen()),
                 (_) => false,
               ),
               child: const Text('Sign in'),
             ),
-            const SizedBox(width: 10),
-            FilledButton(
-              onPressed: () => goToTab(context, NavTab.kitchen),
-              child: const Text('Start cooking'),
-            ),
+            if (MediaQuery.sizeOf(context).width >= 1150) ...[
+              const SizedBox(width: 10),
+              FilledButton(
+                onPressed: () => goToTab(context, NavTab.kitchen),
+                child: const Text('Start cooking'),
+              ),
+            ],
           ] else
             Pressable(
               onTap: () => goToTab(context, NavTab.profile),
-              child: const Avatar(name: 'Guest', size: 40),
+              child: Avatar(name: 'Guest', size: 40),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Basket icon with a little count bubble; opens the shopping list.
+class _ShoppingButton extends StatelessWidget {
+  final int count;
+  final bool active;
+  const _ShoppingButton({required this.count, required this.active});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Shopping list',
+      child: Semantics(
+        button: true,
+        label: count == 0 ? 'Shopping list' : 'Shopping list, $count to buy',
+        child: Pressable(
+          onTap: () => goToTab(context, NavTab.shopping),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: Container(
+                    margin: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(
+                      color: active ? AppColors.accentSoft : AppColors.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: active ? AppColors.accent : AppColors.lineStrong),
+                    ),
+                    child: Icon(Icons.shopping_basket_outlined,
+                        size: 19, color: active ? AppColors.accent : AppColors.ink),
+                  ),
+                ),
+                if (count > 0)
+                  Positioned(
+                    right: -2,
+                    top: -2,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 250),
+                      transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                      child: Container(
+                        key: ValueKey(count),
+                        constraints: const BoxConstraints(minWidth: 20),
+                        height: 20,
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: AppColors.accentBright,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppColors.bg, width: 2),
+                        ),
+                        child: Text(
+                          count > 99 ? '99+' : '$count',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF1C1917)),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -354,7 +439,7 @@ class BottomNavBar extends StatelessWidget {
               color: active ? AppColors.accentBright : Colors.transparent,
               borderRadius: BorderRadius.circular(16),
             ),
-            child: Icon(icon, color: active ? Colors.white : const Color(0xFFD6CEC5), size: 22),
+            child: Icon(icon, color: active ? Colors.white : AppColors.nightMuted, size: 22),
           ),
         ),
       );
@@ -363,10 +448,10 @@ class BottomNavBar extends StatelessWidget {
     return Container(
       height: 64,
       decoration: BoxDecoration(
-        color: AppColors.ink,
+        color: AppColors.night,
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
-          BoxShadow(color: AppColors.ink.withValues(alpha: 0.18), blurRadius: 24, offset: const Offset(0, 10)),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 24, offset: const Offset(0, 10)),
         ],
       ),
       child: Row(
@@ -419,7 +504,7 @@ class Avatar extends StatelessWidget {
         style: AppTheme.display(
           size: size * 0.36,
           weight: FontWeight.w600,
-          color: dark ? Colors.white : AppColors.accent,
+          color: dark ? AppColors.onInk : AppColors.accent,
         ),
       ),
     );
@@ -430,9 +515,9 @@ class Avatar extends StatelessWidget {
 class Eyebrow extends StatelessWidget {
   final String text;
   final bool dot;
-  final Color color;
+  final Color? color;
 
-  const Eyebrow(this.text, {super.key, this.dot = false, this.color = AppColors.muted});
+  const Eyebrow(this.text, {super.key, this.dot = false, this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -457,15 +542,17 @@ class Eyebrow extends StatelessWidget {
 class SectionCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
-  final Color color;
+  final Color? color;
   final Color? borderColor;
+  final bool border;
 
   const SectionCard({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(24),
-    this.color = AppColors.surface,
-    this.borderColor = AppColors.line,
+    this.color,
+    this.borderColor,
+    this.border = true,
   });
 
   @override
@@ -473,9 +560,9 @@ class SectionCard extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: color,
+        color: color ?? AppColors.surface,
         borderRadius: BorderRadius.circular(24),
-        border: borderColor == null ? null : Border.all(color: borderColor!),
+        border: border ? Border.all(color: borderColor ?? AppColors.line) : null,
       ),
       child: child,
     );
@@ -553,7 +640,7 @@ class FilterPill extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: TextStyle(fontSize: 13, color: selected ? Colors.white : AppColors.ink),
+          style: TextStyle(fontSize: 13, color: selected ? AppColors.onInk : AppColors.ink),
         ),
       ),
     );
@@ -619,12 +706,12 @@ class FoodArt extends StatelessWidget {
     this.badge,
   });
 
-  static const _palettes = [
-    [AppColors.peach, AppColors.accent],
-    [AppColors.butter, Color(0xFF8A5A00)],
-    [AppColors.lilac, AppColors.lilacInk],
-    [AppColors.mint, AppColors.greenInk],
-  ];
+  static List<List<Color>> get _palettes => [
+        [AppColors.peach, AppColors.accent],
+        [AppColors.butter, AppColors.butterInk],
+        [AppColors.lilac, AppColors.lilacInk],
+        [AppColors.mint, AppColors.greenInk],
+      ];
   static const _icons = [
     Icons.ramen_dining_outlined,
     Icons.rice_bowl_outlined,
@@ -717,8 +804,9 @@ class GlowCard extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
   final double radius;
-  final Color color;
+  final Color? color;
   final Color? borderColor;
+  final bool border;
   final Color glow;
   final EdgeInsetsGeometry padding;
   final String? semanticLabel;
@@ -728,8 +816,9 @@ class GlowCard extends StatefulWidget {
     required this.child,
     this.onTap,
     this.radius = 24,
-    this.color = AppColors.surface,
-    this.borderColor = AppColors.line,
+    this.color,
+    this.borderColor,
+    this.border = true,
     this.glow = AppColors.accentBright,
     this.padding = EdgeInsets.zero,
     this.semanticLabel,
@@ -800,12 +889,12 @@ class _GlowCardState extends State<GlowCard> with SingleTickerProviderStateMixin
               duration: const Duration(milliseconds: 240),
               curve: Curves.easeOut,
               decoration: BoxDecoration(
-                color: widget.color,
+                color: widget.color ?? AppColors.surface,
                 borderRadius: r,
-                border: widget.borderColor == null
+                border: !widget.border
                     ? null
                     : Border.all(
-                        color: lit ? widget.glow.withValues(alpha: 0.45) : widget.borderColor!,
+                        color: lit ? widget.glow.withValues(alpha: 0.45) : (widget.borderColor ?? AppColors.line),
                       ),
                 boxShadow: [
                   // The coloured glow around the card.
@@ -842,7 +931,7 @@ class _GlowCardState extends State<GlowCard> with SingleTickerProviderStateMixin
                                 child: FractionallySizedBox(
                                   widthFactor: Curves.easeOutCubic.transform(_bar.value),
                                   heightFactor: 1,
-                                  child: const DecoratedBox(
+                                  child: DecoratedBox(
                                     decoration: BoxDecoration(
                                       gradient: LinearGradient(
                                         colors: [AppColors.accentBright, AppColors.accent],

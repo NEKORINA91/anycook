@@ -142,7 +142,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                 ),
                 const SizedBox(height: 24),
                 if (recipes.isEmpty)
-                  const SectionCard(
+                  SectionCard(
                     child: Text('Nothing here yet. Try another filter, or add more appliances in My kitchen.',
                         style: TextStyle(color: AppColors.muted)),
                   )
@@ -173,7 +173,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                     ),
                   ),
                   const SizedBox(height: 28),
-                  const AutoGrid(
+                  AutoGrid(
                     minItemWidth: 240,
                     children: [
                       _StepCard(n: '01', title: 'Pick your appliances', text: "Only a kettle and a microwave? We'll hide anything that needs an oven.", bg: AppColors.accentSoft, ink: AppColors.accent),
@@ -188,7 +188,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
 
           // ── Footer ─────────────────────────────────────────────────────
           const Divider(),
-          const PageWidth(
+          PageWidth(
             child: Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
               child: Wrap(
@@ -224,8 +224,8 @@ class _HeroText extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         wide
-            ? const Eyebrow('Recipes that fit your kitchen', dot: true)
-            : Text(greeting, style: const TextStyle(fontSize: 14, color: AppColors.muted)),
+            ? Eyebrow('Recipes that fit your kitchen', dot: true)
+            : Text(greeting, style: TextStyle(fontSize: 14, color: AppColors.muted)),
         SizedBox(height: wide ? 22 : 6),
         Text(
           wide ? "Cook with what's already in your kitchen." : 'What can you cook tonight?',
@@ -235,7 +235,7 @@ class _HeroText extends StatelessWidget {
           const SizedBox(height: 22),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
-            child: const Text(
+            child: Text(
               "Tell AnyCook which appliances you own and what's in your pantry. Every recipe you see is one you can actually make tonight.",
               style: TextStyle(fontSize: 18, height: 1.6, color: AppColors.muted),
             ),
@@ -289,15 +289,15 @@ class _SearchPill extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Icon(Icons.search_rounded, color: AppColors.muted, size: 20),
+              Icon(Icons.search_rounded, color: AppColors.muted, size: 20),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Text('Search recipes or ingredients', style: TextStyle(fontSize: 15, color: AppColors.muted)),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                 decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(999)),
-                child: const Text('Search', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+                child: Text('Search', style: TextStyle(color: AppColors.onInk, fontSize: 14, fontWeight: FontWeight.w600)),
               ),
             ],
           ),
@@ -326,8 +326,8 @@ class _PantryMatchCard extends StatelessWidget {
       onTap: () => goToTab(context, NavTab.kitchen),
       semanticLabel: 'Pantry match. Open My kitchen',
       color: AppColors.lilac,
-      borderColor: null,
-      glow: const Color(0xFF6D55D1),
+      border: false,
+      glow: AppColors.lilacBar,
       radius: compact ? 22 : 20,
       padding: const EdgeInsets.all(18),
       child: Row(
@@ -336,7 +336,7 @@ class _PantryMatchCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Eyebrow('Pantry match', color: AppColors.lilacInk),
+                  Eyebrow('Pantry match', color: AppColors.lilacInk),
                   const SizedBox(height: 8),
                   Text(title, style: AppTheme.display(size: compact ? 20 : 22, color: AppColors.lilacDeep, height: 1.2)),
                   if (!compact) ...[
@@ -346,8 +346,8 @@ class _PantryMatchCard extends StatelessWidget {
                       child: LinearProgressIndicator(
                         value: fraction,
                         minHeight: 6,
-                        backgroundColor: const Color(0xFFD9CFF6),
-                        color: const Color(0xFF6D55D1),
+                        backgroundColor: AppColors.lilacTrack,
+                        color: AppColors.lilacBar,
                       ),
                     ),
                   ],
@@ -359,8 +359,8 @@ class _PantryMatchCard extends StatelessWidget {
               Container(
                 width: 44,
                 height: 44,
-                decoration: const BoxDecoration(color: AppColors.lilacDeep, shape: BoxShape.circle),
-                child: const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
+                decoration: BoxDecoration(color: AppColors.lilacDeep, shape: BoxShape.circle),
+                child: Icon(Icons.arrow_forward_rounded, color: AppColors.lilac, size: 18),
               ),
             ],
           ],
@@ -410,7 +410,7 @@ class _HeroCards extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Your kitchen', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                  Text('Your kitchen', style: TextStyle(fontSize: 12, color: AppColors.muted)),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 6,
@@ -421,10 +421,10 @@ class _HeroCards extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: const Color(0xFFD6CEC5)),
+                          border: Border.all(color: AppColors.dash),
                         ),
                         child: Text(shown.isEmpty ? '+ Add appliances' : '+ Add',
-                            style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                            style: TextStyle(fontSize: 12, color: AppColors.muted)),
                       ),
                     ],
                   ),
@@ -465,7 +465,7 @@ class _HeroCards extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         '${f.timeMinutes} min · ${f.requiredAppliances.join(', ')} · ${f.creatorName}',
-                        style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                        style: TextStyle(fontSize: 13, color: AppColors.muted),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
@@ -478,7 +478,7 @@ class _HeroCards extends StatelessWidget {
             bottom: 0,
             child: Container(
               padding: const EdgeInsets.fromLTRB(10, 10, 16, 10),
-              decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(999)),
+              decoration: BoxDecoration(color: AppColors.night, borderRadius: BorderRadius.circular(999)),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -552,7 +552,7 @@ class _StepCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return SectionCard(
       color: bg,
-      borderColor: null,
+      border: false,
       padding: const EdgeInsets.all(28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -561,7 +561,7 @@ class _StepCard extends StatelessWidget {
           const SizedBox(height: 12),
           Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
-          Text(text, style: const TextStyle(fontSize: 15, height: 1.6, color: AppColors.muted)),
+          Text(text, style: TextStyle(fontSize: 15, height: 1.6, color: AppColors.muted)),
         ],
       ),
     );

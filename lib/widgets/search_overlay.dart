@@ -83,7 +83,7 @@ class _SearchOverlayState extends State<SearchOverlay> {
                           padding: const EdgeInsets.fromLTRB(18, 6, 6, 6),
                           child: Row(
                             children: [
-                              const Icon(Icons.search_rounded, color: AppColors.muted),
+                              Icon(Icons.search_rounded, color: AppColors.muted),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: TextField(
@@ -102,7 +102,7 @@ class _SearchOverlayState extends State<SearchOverlay> {
                               ),
                               IconButton(
                                 tooltip: 'Close search',
-                                icon: const Icon(Icons.close_rounded, color: AppColors.muted),
+                                icon: Icon(Icons.close_rounded, color: AppColors.muted),
                                 onPressed: widget.onClose,
                               ),
                             ],

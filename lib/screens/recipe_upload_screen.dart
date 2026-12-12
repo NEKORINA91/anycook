@@ -52,6 +52,101 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
     // Keep the live preview in sync with what's typed.
     _titleController.addListener(_refresh);
     _timeController.addListener(_refresh);
+    // Bring back a saved draft, if there is one.
+    final draft = context.read<AppState>().draft;
+    if (draft != null) {
+      _restoreDraft(draft);
+      _restoredDraft = true;
+    }
+  }
+
+  bool _restoredDraft = false;
+
+  Map<String, dynamic> _draftData() => {
+        'title': _titleController.text,
+        'description': _descriptionController.text,
+        'time': _timeController.text,
+        'photos': List<String>.from(_photos),
+        'appliances': List<String>.from(_selectedAppliances),
+        'ingredients': [
+          for (final i in _ingredients)
+            {'amount': i.amountController.text, 'unit': i.unit, 'name': i.nameController.text},
+        ],
+        'steps': [for (final st in _steps) st.titleController.text],
+        'savedAt': DateTime.now().toIso8601String(),
+      };
+
+  void _restoreDraft(Map<String, dynamic> d) {
+    List<dynamic> list(String k) => (d[k] as List?) ?? const [];
+    _titleController.text = d['title'] as String? ?? '';
+    _descriptionController.text = d['description'] as String? ?? '';
+    _timeController.text = d['time'] as String? ?? '';
+    _photos
+      ..clear()
+      ..addAll(list('photos').map((e) => e.toString()));
+    _selectedAppliances
+      ..clear()
+      ..addAll(list('appliances').map((e) => e.toString()));
+    final ings = list('ingredients').whereType<Map>().toList();
+    if (ings.isNotEmpty) {
+      for (final i in _ingredients) {
+        i.dispose();
+      }
+      _ingredients.clear();
+      for (final m in ings) {
+        final row = _RecipeIngredient();
+        row.amountController.text = m['amount']?.toString() ?? '';
+        row.nameController.text = m['name']?.toString() ?? '';
+        final unit = m['unit']?.toString() ?? 'g';
+        row.unit = _unitOptions.contains(unit) ? unit : 'g';
+        _ingredients.add(row);
+      }
+    }
+    final steps = list('steps').map((e) => e.toString()).toList();
+    if (steps.isNotEmpty) {
+      for (final st in _steps) {
+        st.dispose();
+      }
+      _steps.clear();
+      for (final text in steps) {
+        _steps.add(_RecipeStepData()..titleController.text = text);
+      }
+    }
+  }
+
+  void _saveDraft() {
+    context.read<AppState>().saveDraft(_draftData());
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Draft saved. It will be here next time you open Upload.')),
+    );
+  }
+
+  void _discardDraft() {
+    context.read<AppState>().clearDraft();
+    setState(() {
+      _restoredDraft = false;
+      _titleController.clear();
+      _descriptionController.clear();
+      _timeController.clear();
+      _photos.clear();
+      _selectedAppliances.clear();
+      final oldIngs = List<_RecipeIngredient>.from(_ingredients);
+      final oldSteps = List<_RecipeStepData>.from(_steps);
+      _ingredients
+        ..clear()
+        ..add(_RecipeIngredient());
+      _steps
+        ..clear()
+        ..add(_RecipeStepData());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        for (final i in oldIngs) {
+          i.dispose();
+        }
+        for (final st in oldSteps) {
+          st.dispose();
+        }
+      });
+    });
   }
 
   void _refresh() => setState(() {});
@@ -155,6 +250,7 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
 
     // Backend needed: persist to database
     appState.addUserRecipe(newRecipe);
+    appState.clearDraft();
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Recipe saved successfully!')),
@@ -164,6 +260,7 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
 
   @override
   Widget build(BuildContext context) {
+    watchDarkMode(context);
     final wide = isWide(context);
     final title = _titleController.text.trim();
     final time = _timeController.text.trim();
@@ -214,16 +311,16 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
               decoration: BoxDecoration(
                 color: AppColors.bg,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFD6CEC5), width: 1.5),
+                border: Border.all(color: AppColors.dash, width: 1.5),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.add_photo_alternate_outlined, color: AppColors.accent, size: 28),
+                  Icon(Icons.add_photo_alternate_outlined, color: AppColors.accent, size: 28),
                   const SizedBox(height: 8),
                   Text(
                     _photos.isEmpty ? 'Add photos (up to 3)' : '${_photos.length} of 3 photos added. Tap to add another',
-                    style: const TextStyle(fontSize: 14, color: AppColors.muted),
+                    style: TextStyle(fontSize: 14, color: AppColors.muted),
                   ),
                 ],
               ),
@@ -258,7 +355,7 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
                         child: IconButton(
                           tooltip: 'Remove photo',
                           onPressed: () => setState(() => _photos.removeAt(i)),
-                          icon: const Icon(Icons.close_rounded, size: 14, color: AppColors.ink),
+                          icon: Icon(Icons.close_rounded, size: 14, color: AppColors.ink),
                           style: IconButton.styleFrom(
                             backgroundColor: AppColors.surface,
                             fixedSize: const Size(26, 26),
@@ -291,7 +388,7 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
         children: [
           sectionTitle('2', 'Appliances needed'),
           const SizedBox(height: 6),
-          const Text('Pick everything the recipe needs. Fewer appliances = more kitchens can make it.',
+          Text('Pick everything the recipe needs. Fewer appliances = more kitchens can make it.',
               style: TextStyle(fontSize: 14, color: AppColors.muted)),
           const SizedBox(height: 14),
           Wrap(
@@ -365,7 +462,7 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
                   if (_ingredients.length > 1)
                     IconButton(
                       tooltip: 'Remove ingredient',
-                      icon: const Icon(Icons.close_rounded, color: AppColors.muted),
+                      icon: Icon(Icons.close_rounded, color: AppColors.muted),
                       onPressed: () {
                         final removed = _ingredients.removeAt(index);
                         setState(() {});
@@ -418,7 +515,7 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
                   if (_steps.length > 1)
                     IconButton(
                       tooltip: 'Remove step',
-                      icon: const Icon(Icons.close_rounded, color: AppColors.muted),
+                      icon: Icon(Icons.close_rounded, color: AppColors.muted),
                       onPressed: () {
                         final removed = _steps.removeAt(index);
                         setState(() {});
@@ -442,7 +539,7 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
     final preview = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Eyebrow('Live preview'),
+        Eyebrow('Live preview'),
         const SizedBox(height: 12),
         SectionCard(
           padding: const EdgeInsets.all(12),
@@ -461,7 +558,7 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
                     Text(
                       '${time.isEmpty ? '–' : time} min · '
                       '${_selectedAppliances.isEmpty ? 'Any kitchen' : _selectedAppliances.join(', ')} · by you',
-                      style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                      style: TextStyle(fontSize: 13, color: AppColors.muted),
                     ),
                   ],
                 ),
@@ -472,9 +569,9 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
         const SizedBox(height: 12),
         SectionCard(
           color: AppColors.lilac,
-          borderColor: null,
+          border: false,
           padding: const EdgeInsets.all(16),
-          child: const Text(
+          child: Text(
             'Recipes that only need a microwave or kettle reach the most kitchens.',
             style: TextStyle(fontSize: 14, height: 1.55, color: AppColors.lilacDeep),
           ),
@@ -495,18 +592,39 @@ class _RecipeUploadScreenState extends State<RecipeUploadScreen> {
               spacing: 16,
               runSpacing: 16,
               children: [
-                const PageTitle('Share a recipe'),
+                PageTitle('Share a recipe'),
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    OutlinedButton(onPressed: () => showSoon(context, 'Saving drafts'), child: const Text('Save draft')),
+                    OutlinedButton(onPressed: _saveDraft, child: const Text('Save draft')),
                     FilledButton(onPressed: _saveRecipe, child: const Text('Publish')),
                   ],
                 ),
               ],
             ),
             SizedBox(height: wide ? 32 : 20),
+            if (_restoredDraft) ...[
+              Container(
+                padding: const EdgeInsets.fromLTRB(18, 10, 10, 10),
+                decoration: BoxDecoration(color: AppColors.lilac, borderRadius: BorderRadius.circular(16)),
+                child: Row(
+                  children: [
+                    Icon(Icons.history_rounded, color: AppColors.lilacInk, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text('Picked up your saved draft.',
+                          style: TextStyle(color: AppColors.lilacDeep, fontSize: 14)),
+                    ),
+                    TextButton(
+                      onPressed: _discardDraft,
+                      child: Text('Start fresh', style: TextStyle(color: AppColors.lilacInk)),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
             SplitLayout(
               firstFlex: 2,
               secondFlex: 1,

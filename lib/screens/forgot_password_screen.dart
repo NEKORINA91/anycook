@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:anycook/screens/login_screen.dart';
+import 'package:anycook/theme/app_theme.dart';
+import 'package:anycook/widgets/ui.dart';
 
+/// Three steps: who are you → enter the code → choose a new password.
+/// (Local mock: there's no email server yet, any 6-digit code works.)
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -9,7 +14,7 @@ class ForgotPasswordScreen extends StatefulWidget {
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   int _currentStep = 0;
-  
+  bool _obscure = true;
   final _identityController = TextEditingController();
   final _codeController = TextEditingController();
   final _newPasswordController = TextEditingController();
@@ -24,257 +29,120 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  InputDecoration _fieldDecoration({required String hint, required IconData icon}) {
-    return InputDecoration(
-      hintText: hint,
-      prefixIcon: Icon(icon, color: Colors.grey.shade600),
-      filled: true,
-      fillColor: Colors.grey.shade100,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-    );
-  }
+  void _toast(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
   void _nextStep() {
     FocusScope.of(context).unfocus();
     if (_currentStep == 0) {
-      if (_identityController.text.trim().isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please enter your username or email')),
-        );
-        return;
-      }
+      if (_identityController.text.trim().isEmpty) return _toast('Enter your username or email');
       // Backend needed: send password reset email
       setState(() => _currentStep = 1);
     } else if (_currentStep == 1) {
-      if (_codeController.text.trim().length != 6) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please enter a 6-digit code')),
-        );
-        return;
-      }
+      if (_codeController.text.trim().length != 6) return _toast('Enter the 6-digit code');
       // Backend needed: verify reset code
       setState(() => _currentStep = 2);
-    } else if (_currentStep == 2) {
+    } else {
       final pass = _newPasswordController.text;
-      final confirm = _confirmPasswordController.text;
-      if (pass.length < 6) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Password must be at least 6 characters')),
-        );
-        return;
-      }
-      if (pass != confirm) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Passwords do not match')),
-        );
-        return;
-      }
+      if (pass.length < 6) return _toast('Use at least 6 characters');
+      if (pass != _confirmPasswordController.text) return _toast("Those passwords don't match");
       // Backend needed: update password on server
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password reset successfully!')),
-      );
+      _toast('Password reset. Sign in with your new password.');
       Navigator.of(context).pop();
     }
   }
 
-  Widget _buildStep0() {
-    return Column(
-      key: const ValueKey(0),
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Text(
-          'Reset Password',
-          style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Enter your username or email to receive a reset code',
-          style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 24),
-        TextField(
-          controller: _identityController,
-          decoration: _fieldDecoration(hint: 'Username or Email', icon: Icons.person_outline),
-        ),
-        const SizedBox(height: 24),
-        SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: ElevatedButton(
-            onPressed: _nextStep,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFC2502A),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            ),
-            child: const Text('Send Reset Code', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStep1() {
-    return Column(
-      key: const ValueKey(1),
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Text(
-          'Enter Code',
-          style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'We sent a 6-digit code to your email',
-          style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 24),
-        TextField(
-          controller: _codeController,
-          keyboardType: TextInputType.number,
-          textAlign: TextAlign.center,
-          style: const TextStyle(letterSpacing: 8, fontSize: 24, fontWeight: FontWeight.bold),
-          decoration: InputDecoration(
-            hintText: '000000',
-            filled: true,
-            fillColor: Colors.grey.shade100,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          ),
-        ),
-        const SizedBox(height: 24),
-        SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: ElevatedButton(
-            onPressed: _nextStep,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFC2502A),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            ),
-            child: const Text('Verify Code', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          ),
-        ),
-        const SizedBox(height: 12),
-        TextButton(
-          onPressed: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Code resent!')),
-            );
-          },
-          child: Text('Resend Code', style: TextStyle(color: const Color(0xFFC2502A), fontWeight: FontWeight.w600)),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStep2() {
-    return Column(
-      key: const ValueKey(2),
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Text(
-          'New Password',
-          style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 24),
-        TextField(
-          controller: _newPasswordController,
-          obscureText: true,
-          decoration: _fieldDecoration(hint: 'New Password', icon: Icons.lock_outline),
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _confirmPasswordController,
-          obscureText: true,
-          decoration: _fieldDecoration(hint: 'Confirm Password', icon: Icons.lock_outline),
-        ),
-        const SizedBox(height: 24),
-        SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: ElevatedButton(
-            onPressed: _nextStep,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFC2502A),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            ),
-            child: const Text('Reset Password', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          ),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black87),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ),
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFF7F1E8), Color(0xFFEFDFCB)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
+    watchDarkMode(context);
+
+    final titles = ['Reset your password', 'Check your inbox', 'Choose a new password'];
+    final subtitles = [
+      "Enter your username or email and we'll send you a 6-digit code.",
+      'We sent a code to ${_identityController.text.trim().isEmpty ? 'you' : _identityController.text.trim()}.',
+      'Make it at least 6 characters.',
+    ];
+
+    final List<Widget> fields = switch (_currentStep) {
+      0 => [
+          AuthField(
+            label: 'Username or email',
+            controller: _identityController,
+            hint: 'moonmaiden',
+            onSubmitted: (_) => _nextStep(),
           ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 400),
-                child: Container(
-                  padding: const EdgeInsets.all(32),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(28),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 300),
-                    child: _currentStep == 0
-                        ? _buildStep0()
-                        : _currentStep == 1
-                            ? _buildStep1()
-                            : _buildStep2(),
-                  ),
-                ),
-              ),
+        ],
+      1 => [
+          AuthField(
+            label: '6-digit code',
+            controller: _codeController,
+            hint: '123456',
+            keyboardType: TextInputType.number,
+            onSubmitted: (_) => _nextStep(),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => _toast('A new code is on its way'),
+              child: const Text("Didn't get it? Send again"),
             ),
           ),
+        ],
+      _ => [
+          AuthField(
+            label: 'New password',
+            controller: _newPasswordController,
+            hint: 'At least 6 characters',
+            obscure: _obscure,
+            suffix: IconButton(
+              tooltip: _obscure ? 'Show password' : 'Hide password',
+              icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                  color: AppColors.muted, size: 20),
+              onPressed: () => setState(() => _obscure = !_obscure),
+            ),
+          ),
+          AuthField(
+            label: 'Confirm new password',
+            controller: _confirmPasswordController,
+            hint: 'Type it again',
+            obscure: _obscure,
+            onSubmitted: (_) => _nextStep(),
+          ),
+        ],
+    };
+
+    return AuthLayout(
+      title: titles[_currentStep],
+      subtitle: subtitles[_currentStep],
+      showBack: true,
+      children: [
+        // Step dots
+        Row(
+          children: [
+            for (var i = 0; i < 3; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                margin: const EdgeInsets.only(right: 6),
+                width: i == _currentStep ? 26 : 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: i <= _currentStep ? AppColors.accent : AppColors.lineStrong,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+          ],
         ),
-      ),
+        ...fields,
+        FilledButton(
+          onPressed: _nextStep,
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+          child: Text(['Send code', 'Check code', 'Reset password'][_currentStep]),
+        ),
+        if (_currentStep > 0)
+          TextButton(
+            onPressed: () => setState(() => _currentStep -= 1),
+            child: const Text('Back a step'),
+          ),
+      ],
     );
   }
 }
